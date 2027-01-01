@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8">
+<title>Ozean leer</title>
+<meta name="claude:search" content="3D-Incremental-Game im Browser: Man steht mit einem Strohhalm am Strand und trinkt den Ozean leer. Man verdient Geld pro Liter, kauft größere Strohhalme, baut Pumpen, Rohre, Filter und Fließbänder und sieht den Wasserspiegel sinken. Bunter Low-Poly-Stil, Automation und Fabrikbau.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;800&display=swap">
+<link rel="stylesheet" href="style.css">
+<!--ONLINE-->
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+</head><body>
+<canvas id="view"></canvas>
+<div id="under"></div>
+<div id="hud" hidden>
+  <div id="bank"><b id="money">0 €</b><span id="income"></span></div>
+  <div id="goal"></div>
+  <div id="sea" aria-label="Wasserstand"><div id="seafill"></div><div id="marks"></div><b id="seapct"></b><span id="level"></span></div>
+  <div id="cross"></div>
+  <div id="info" hidden></div>
+  <div id="toast" role="status"></div>
+  <div id="crew"></div>
+  <div id="bar"></div>
+  <div id="keys"><kbd>E</kbd> Aufrüsten <kbd>R</kbd> Drehen <kbd>H</kbd> Zum Büro <kbd>M</kbd> Ton <kbd>Esc</kbd> Maus frei</div>
+  <button id="resume" hidden>Weiterspielen</button>
+</div>
+<section id="shop" hidden><header><h2>Aufrüsten</h2><b id="shopmoney"></b><button id="close">Schließen</button></header>
+  <h3>Nur für dich</h3><div id="mine"></div><h3>Für alle</h3><div id="ours"></div>
+  <p>Bezahlt wird immer vom gemeinsamen Konto.</p><button id="invite" hidden>Link für Freunde kopieren</button><button id="reset" hidden>Neuen Ozean anfangen</button></section>
+<section id="start"><div>
+  <h1>Ozean leer</h1><p id="lead">Du hast einen Strohhalm. Vor dir liegt ein Ozean. Du weißt, was zu tun ist.</p>
+  <form id="go"><label for="name">Dein Name</label><input id="name" maxlength="16" autocomplete="off" placeholder="Name"><button>Austrinken</button></form>
+  <p id="how">Laufen mit WASD, umsehen mit der Maus, trinken mit gedrückter Maustaste. Springen mit der Leertaste.</p><p id="mode"></p></div></section>
+<section id="end" hidden><div><h1>Leer.</h1><p id="endtext"></p><button id="endok">Im Trockenen umsehen</button></div></section>
+<script type="module" src="client.js"></script>
+</body></html>

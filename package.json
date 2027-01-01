@@ -1,0 +1,1 @@
+{"name":"ozean-leer","version":"0.1.0","private":true,"type":"module","scripts":{"start":"node server.js","test":"node --test test/*.test.mjs","tempo":"node test/bot.mjs"},"engines":{"node":">=20"},"dependencies":{"three":"^0.170.0","ws":"^8.23.4"}}
