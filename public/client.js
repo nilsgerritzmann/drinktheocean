@@ -36,16 +36,22 @@ const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), up = (i, v = V()) => 
 const P = { n: up(START), alt: LAND, vy: 0, f: V(0, 0, -1), s: V(1, 0, 0), pitch: -.12, ground: true, swim: false, c: START };
 
 // ---------- Szene. Oberflächen und Teile: stil.js, Modelle: modelle.js, Sand, Meer und Himmel: natur.js
-import { LOW, detail, mat, M, PAINT, GLOW, box, cyl, group, bake, geoOf, planks, barrel } from './stil.js';
+import { LOW, detail, mat, M, PAINT, GLOW, LEAFY, box, cyl, group, bake, geoOf, planks, barrel } from './stil.js';
 import * as Mo from './modelle.js';
-import { U, landM, seaM, dome, HORIZON } from './natur.js';
+import { U, landM, seaM, dome, HORIZON, skyLight, cloudM, daytime, murkColor } from './natur.js';
+import { paint, free, cut } from './bild.js';
+import * as Sim from './sim.js';
+import { sway } from './kamera.js';
+import { murk, drift } from './tauchen.js';
 const R = new T.WebGLRenderer({ canvas: $('view'), antialias: true });
 R.setPixelRatio(Math.min(devicePixelRatio, LOW ? 1.5 : 1.75)); R.shadowMap.enabled = true; R.shadowMap.type = T.PCFSoftShadowMap;
 const scene = new T.Scene(), SKY = new T.Color(HORIZON), SPACE = new T.Color('#16233f'); scene.background = SKY.clone(); const fog = new T.Fog(HORIZON, 45, 260);
 const cam = new T.PerspectiveCamera(72, 1, .05, 3000); scene.add(cam);
-const hemi = new T.HemisphereLight('#cfeaff', '#e6bd8c', 2.5); scene.add(hemi);
+const hemi = new T.HemisphereLight('#cfeaff', '#e6bd8c', LOW ? 2.5 : 1.75); scene.add(hemi);
 const sun = new T.DirectionalLight('#ffdfa8', 2.9); sun.castShadow = true; sun.shadow.mapSize.set(LOW ? 1024 : 2048, LOW ? 1024 : 2048); sun.shadow.bias = -.0006; sun.shadow.normalBias = .04;
 Object.assign(sun.shadow.camera, { left: -34, right: 34, top: 34, bottom: -34, near: 1, far: 160 }); scene.add(sun, sun.target, dome); R.toneMapping = T.NeutralToneMapping;
+const LOOK = { rich: mem.get('ozean-bild') ? mem.get('ozean-bild') === '1' : !LOW, blur: mem.get('ozean-blur') !== '0', move: mem.get('ozean-kamera') ? mem.get('ozean-kamera') === '1' : !matchMedia('(prefers-reduced-motion:reduce)').matches, step: 2 }; // step: 2 alles, 1 ohne Ecken und Strahlen, 0 ohne Nachbearbeitung
+if (!LOW) { scene.environment = skyLight(R, V(.48, .84, .28).normalize()); scene.environmentIntensity = .5; }
 
 
 // ---------- Lage auf der Kugel: y zeigt vom Mittelpunkt weg, -z zur Seite d des Feldes
@@ -85,7 +91,7 @@ let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 214748364
 const deco = new Map(); let crowds = []; // Feld -> Deko-Stück, damit es verschwindet, wo gebaut wird
 // Viele gleiche Stücke auf einmal zeichnen: nah mit allen Ecken und Schatten, fern einfacher, hinter dem Horizont gar nicht
 function crowd(make, cells, size = () => 1, shade = false, glow = false) {
-  if (!cells.length) return; const k = crowds.length, [hi, lo] = [true, false].map(d => { detail.hi = d; Mo.reseed(7 + k); const m = new T.InstancedMesh(geoOf(make()), glow ? GLOW : PAINT, cells.length); m.castShadow = shade && d; m.receiveShadow = true; m.frustumCulled = false; m.count = 0; earth.add(m); return m; }); detail.hi = true;
+  if (!cells.length) return; const k = crowds.length, [hi, lo] = [true, false].map(d => { detail.hi = d; Mo.reseed(7 + k); const m = new T.InstancedMesh(geoOf(make()), glow ? GLOW : make === Mo.palm || make === Mo.bush ? LEAFY : PAINT, cells.length); m.castShadow = shade && d; m.receiveShadow = true; m.frustumCulled = false; m.count = 0; earth.add(m); return m; }); detail.hi = true;
   crowds.push({ hi, lo, l: cells.map(c => { const q = basis(c, rnd() * 4 | 0, HG[c], new T.Matrix4()), z = size(c), e = { n: up(c), q, gone: false }; q.scale(V(z, z, z)); deco.set(c, e); return e; }) });
 }
 let decoAt = '';
@@ -107,10 +113,10 @@ float.length = 0; for (let i = 0, k = 0; k < 60 && i < 900; i++) { // treibt auf
 }
 let sky = group();
 function buildSky() {
-  sky = group(); earth.add(sky); { const cm = new T.MeshStandardMaterial({ color: '#ffffff', emissive: '#bfe3f5', emissiveIntensity: .5, roughness: 1, fog: false }); for (let i = 0; i < 60; i++) { const c = group(), n = 3 + rnd() * 3 | 0; for (let k = 0; k < n; k++) { const b = new T.Mesh(new T.IcosahedronGeometry(2.6 + rnd() * 1.6 - Math.abs(k - n / 2) * .4, 2), cm); b.position.set((k - n / 2) * 3.2, rnd(), rnd() * 2); b.scale.y = .6; c.add(b); } const g = Math.acos(1 - 2 * (i + .5) / 60), a = i * 2.4; c.position.setFromSphericalCoords(RAD + 24 + rnd() * 14, g, a); c.quaternion.setFromUnitVectors(V(0, 1, 0), c.position.clone().normalize()); sky.add(c); } }
+  sky = group(); earth.add(sky); { const cm = cloudM; for (let i = 0; i < 60; i++) { const c = group(), n = 3 + rnd() * 3 | 0; for (let k = 0; k < n; k++) { const b = new T.Mesh(new T.IcosahedronGeometry(2.6 + rnd() * 1.6 - Math.abs(k - n / 2) * .4, 2), cm); b.position.set((k - n / 2) * 3.2, rnd(), rnd() * 2); b.scale.y = .6; c.add(b); } const g = Math.acos(1 - 2 * (i + .5) / 60), a = i * 2.4; c.position.setFromSphericalCoords(RAD + 24 + rnd() * 14, g, a); c.quaternion.setFromUnitVectors(V(0, 1, 0), c.position.clone().normalize()); sky.add(c); } }
 }
 const gulls = [0, 1, 2, 3].map(i => { const g = bake(Mo.gull()), { L, Q } = g.userData; bake(L); bake(Q); scene.add(g); return { g, L, Q, i }; });
-const stars = new T.Points(new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute(Array.from({ length: 900 }, () => V(rnd() - .5, rnd() - .5, rnd() - .5).normalize().multiplyScalar(1600).toArray()).flat(), 3)), new T.PointsMaterial({ color: '#fff3d6', size: 2.2, sizeAttenuation: false, fog: false })); stars.frustumCulled = false; scene.add(stars);
+const stars = new T.Points(new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute(Array.from({ length: 900 }, () => V(rnd() - .5, rnd() - .5, rnd() - .5).normalize().multiplyScalar(1600).toArray()).flat(), 3)), new T.PointsMaterial({ color: '#fff3d6', size: 2.2, sizeAttenuation: false, fog: false, transparent: true, depthWrite: false })); stars.frustumCulled = false; stars.renderOrder = -9; scene.add(stars);
 
 const label = Mo.label, office = () => { const g = place(Mo.office(), OFFICE, 2); earth.add(g); return g; }; // Bretterbude, die das Wasser kauft
 let kiosk; document.fonts?.load('80px "Lilita One"').then(() => { Mo.freshSigns(); }).catch(() => {});
@@ -143,7 +149,24 @@ function fleet(t) {
   return FLEET[t] = sets;
 }
 // Kommt das Gerät nicht hinterher, wird etwas gröber gezeichnet, nie unter einem Bildpunkt je CSS-Pixel
-let slow = 0; function pace(dt) { slow = Math.max(0, slow + (dt > .03 ? dt : -dt)); const r = R.getPixelRatio(); if (slow > 2 && r > 1) { slow = 0; R.setPixelRatio(Math.max(1, r - .25)); } }
+let slow = 0; function pace(dt) { slow = Math.max(0, slow + (dt > .024 ? dt : -dt)); if (slow < 2) return; slow = 0; if (LOOK.lock) return; const r = R.getPixelRatio(); if (LOOK.rich && LOOK.step === 2) LOOK.step = 1; else if (r > 1) R.setPixelRatio(Math.max(1, r - .25)); else if (LOOK.rich && LOOK.step) { LOOK.step = 0; free(); } }
+// Licht nach Sonnenstand. sunDir(Sekunden) kommt aus sim.js; ohne sie steht die Sonne immer schräg über dem Spieler
+LOOK.sun = Sim.sunDir || null; const sunV = V(), cDay = new T.Color('#ffdfa8'), cLow = new T.Color('#ff9a55'), cMoon = new T.Color('#9fc0ff'), hDay = new T.Color('#cfeaff'), hNight = new T.Color('#6f96d4'), gDay = new T.Color('#e6bd8c'), gNight = new T.Color('#4a5f8a');
+function daylight(far) {
+  const real = LOOK.sun && playing && S; if (real) { const d = LOOK.sun(S.time); if (Array.isArray(d)) sunV.fromArray(d); else sunV.copy(d); } else if (far) return void (daytime(1), sun.color.copy(cDay), sun.intensity = 2.9, hemi.color.copy(hDay), hemi.intensity = LOW ? 2.5 : 1.75, stars.material.opacity = 1);
+  if (far) { daytime(1); sun.position.copy(sunV).multiplyScalar(RAD * 3); U.uSun.value.copy(sunV); sun.color.copy(cDay); sun.intensity = 3.4; hemi.intensity = .55; scene.environmentIntensity = .06; stars.material.opacity = 1; cloudM.emissiveIntensity = .12; return; }
+  if (!real) sunV.copy(U.uSun.value); const e = sunV.dot(P.n), { day, dusk } = daytime(e), moon = e < -.06, k = moon ? T.MathUtils.smoothstep(-e, .06, .2) : T.MathUtils.smoothstep(e, -.06, .16), to = V().copy(sunV);
+  if (moon) to.copy(sunV).negate().addScaledVector(P.n, .4).normalize(); else if (e < .16) to.addScaledVector(P.n, .16 - e).normalize(); // flachstes Licht, damit Schatten nicht endlos werden
+  sun.position.copy(sun.target.position).addScaledVector(to, 76); U.uSun.value.copy(sunV); sun.color.copy(moon ? cMoon : cDay); if (!moon) sun.color.lerp(cLow, dusk * .8); sun.intensity = k * (moon ? 1.1 : 2.9);
+  hemi.color.copy(hNight).lerp(hDay, day); hemi.groundColor.copy(gNight).lerp(gDay, day); hemi.intensity = (LOW ? 2.5 : 1.75) * (.64 + .36 * day); scene.environmentIntensity = .1 + .4 * day; fog.color.copy(U.uHor.value); scene.background.copy(U.uHor.value); cloudM.emissiveIntensity = .08 + .47 * day; stars.visible = day < .8; stars.material.opacity = 1 - day;
+}
+const murkLight = new T.Color(); let deep = 0, heads = []; const isWet = () => deep > 0; scene.add(...murk); // deep: wie weit die Kamera unter Wasser ist
+function dive(far) { deep = far ? 0 : Math.max(0, RAD + LEVEL - cam.position.length()); if (!deep) { fog.near = 45; fog.far = 260; return; } murkColor(deep, fog.color); scene.background.copy(fog.color); fog.near = .5; fog.far = 30 - Math.min(10, deep * .7); dome.visible = false; stars.visible = false; sun.intensity *= Math.max(.25, .8 - deep * .05); }
+const post = () => LOOK.rich && LOOK.step > 0, pan = V(), lastN = V(), lastF = V(); let lastPitch = 0;
+function liven(dt) { // wie schnell und wohin sich der Kopf gerade bewegt
+  const right = V().crossVectors(P.f, P.n), d = pan.copy(P.n).sub(lastN).multiplyScalar(RAD), m = d.length(), side = m > .001 ? d.dot(right) / m : 0, yaw = -lastF.dot(right), jump = m > 3; lastN.copy(P.n); lastF.copy(P.f); const pitch = P.pitch - lastPitch; lastPitch = P.pitch; if (jump) cut();
+  sway(cam, hand, dt, { v: jump || !dt ? 0 : Math.min(20, m / dt), side, run: key.ShiftLeft || stick.run, swim: P.swim, ground: P.ground, vy: P.vy, use: use > 0, yaw: jump ? 0 : yaw, pitch }, LOOK.move ? LOW ? .6 : 1 : 0, aspect() < 1 ? 86 : 72);
+}
 const NEAR = LOW ? 9 : 22;
 function drawMachines() {
   for (const t in FLEET) for (const l of FLEET[t]) for (const e of l) e.m.count = 0; const far = !playing || globe, c = Math.cos(Math.min(1.5, 85 / RAD));
@@ -191,7 +214,7 @@ const STATE = { ok: 'Läuft', full: 'Voll ausgelastet', slow: 'Läuft gebremst, 
 
 // ---------- Mitspieler
 const avatars = new Map();
-function avatar(id, name) { const a = Mo.avatar(id, name); scene.add(a.g); return { ...a, st: new T.Object3D(), to: null, name }; } // st: hier hing früher der Strohhalm, pose() macht das jetzt
+function avatar(id, name) { const a = Mo.avatar(id, name); scene.add(a.g); return { ...a, to: null, name }; }
 function syncPeers(list) {
   peers = list; const seen = new Set();
   for (const [id, name, p, f, straw, use, mouth, full, pail] of list) { if (id === me || !p) continue; seen.add(id); let a = avatars.get(id); if (!a) avatars.set(id, a = avatar(id, name)); const fresh = !a.to; a.to = { p: V(...p), f: V(...f), straw, use, mouth, full, pail }; if (fresh) a.g.position.copy(a.to.p); }
@@ -293,6 +316,7 @@ function shop() {
 }
 function openShop(on) { $('shop').hidden = !on; if (on) { shop(); document.exitPointerLock?.(); } else lock(); }
 $('close').onclick = () => openShop(false); $('back').onclick = () => { home(); openShop(false); }; const sound = () => { mute = !mute; setMute(mute); mem.set('ozean-stumm', mute ? '1' : '0'); text($('sound'), mute ? 'Ton an' : 'Ton aus'); }; text($('sound'), mute ? 'Ton an' : 'Ton aus'); $('sound').onclick = sound;
+const looks = () => { text($('bild'), LOOK.rich ? 'Grafik: schön' : 'Grafik: schnell'); text($('kamera'), LOOK.move ? 'Kamera: bewegt' : 'Kamera: ruhig'); text($('blur'), LOOK.blur ? 'Bewegungsunschärfe: an' : 'Bewegungsunschärfe: aus'); $('blur').hidden = !LOOK.rich; $('blur').style.display = LOOK.rich ? '' : 'none'; }, flip = (b, k, name) => { $(b).onclick = () => { LOOK[k] = !LOOK[k]; LOOK.step = 2; if (!LOOK.rich) free(); mem.set(name, LOOK[k] ? '1' : '0'); looks(); }; }; flip('bild', 'rich', 'ozean-bild'); flip('kamera', 'move', 'ozean-kamera'); flip('blur', 'blur', 'ozean-blur'); looks();
 $('invite').hidden = !ONLINE; $('invite').onclick = async () => { try { await navigator.clipboard.writeText(location.href); text($('invite'), 'Kopiert. Schick ihn deinen Freunden'); } catch { text($('invite'), location.href); } };
 $('reset').onclick = () => { saveSolo(); location.href = location.pathname + '?neu'; };
 function finish() { $('endtext').textContent = `${fmt(total(S.crew))} Liter, ausgetrunken in ${fmt(S.time / 3600, 1)} Stunden. Auf der anderen Seite der Erde liegt ein Stöpsel. Das hätte auch schneller gehen können.`; $('end').hidden = false; document.exitPointerLock?.(); }
@@ -427,10 +451,11 @@ function move(dt) {
   else { if (key.Space && P.ground) { P.vy = 7; P.ground = false; } P.vy -= 20 * dt; P.alt += P.vy * dt; if (P.alt <= g || (P.ground && P.vy <= 0 && P.alt - g < .35)) { P.alt = P.ground || g - P.alt < .4 ? g : Math.min(g, P.alt + dt * 14); P.vy = 0; P.ground = true; } else if (P.alt > g + .05) P.ground = false; }
 }
 const view = new T.Matrix4(), tilt = new T.Quaternion(), aspect = () => innerWidth / innerHeight;
-function camera(dt) {
+function camera(dt) { aimCam(dt); const far = !playing || globe; daylight(far); dive(far); }
+function aimCam(dt) {
   const far = !playing || globe; stars.visible = far; scene.fog = far ? null : fog; scene.background.copy(far ? SPACE : SKY); dome.visible = !far; U.uFar.value = far ? 1 : 0; hand.visible = !far; if (cam.near !== (far ? 5 : .05)) { cam.near = far ? 5 : .05; cam.updateProjectionMatrix(); } { const c = Math.cos(Math.min(1.5, 75 / RAD + .2)); for (const m of chunks) m.visible = far || m.userData.n.dot(P.n) > c; for (const m of seas) m.visible = LEVEL > -DEPTH + .01 && (far || m.userData.n.dot(P.n) > Math.cos(1.05)); }
   if (far) { if (!playing) { const a = T0 * .07 + .5; GV.set(Math.cos(a) * .75, .72, Math.sin(a) * .75).normalize(); } const d = RAD * (aspect() < 1 ? 5 : 3); cam.position.copy(GV).multiplyScalar(d); const u = playing ? V(0, 1, 0).applyQuaternion(cam.quaternion) : V(0, 1, 0); cam.up.copy(u); cam.lookAt(0, 0, 0); cam.setViewOffset(innerWidth, innerHeight, playing || aspect() < 1 ? 0 : -innerWidth * .2, 0, innerWidth, innerHeight); hemi.position.copy(GV); sun.position.copy(cam.position).addScaledVector(V(1, 0, 0).applyQuaternion(cam.quaternion), -130).addScaledVector(u, 110); sun.target.position.set(0, 0, 0); U.uSun.value.copy(sun.position).normalize(); return; }
-  if (cam.view?.enabled) cam.clearViewOffset(); eye += (P.alt - eye) * Math.min(1, dt * 14); cam.position.copy(P.n).multiplyScalar(RAD + eye + 1.62); bz.copy(P.f).negate(); bx.crossVectors(P.n, bz); view.makeBasis(bx, P.n, bz); cam.quaternion.setFromRotationMatrix(view).multiply(tilt.setFromAxisAngle(V(1, 0, 0), P.pitch));
+  if (cam.view?.enabled) cam.clearViewOffset(); eye += (P.alt - eye) * Math.min(1, dt * 14); cam.position.copy(P.n).multiplyScalar(RAD + eye + 1.62); bz.copy(P.f).negate(); bx.crossVectors(P.n, bz); view.makeBasis(bx, P.n, bz); cam.quaternion.setFromRotationMatrix(view).multiply(tilt.setFromAxisAngle(V(1, 0, 0), P.pitch)); liven(dt); if (scene.environment) scene.environmentRotation.setFromQuaternion(tilt.setFromUnitVectors(P.n, Y));
   hemi.position.copy(P.n); sun.target.position.copy(P.n).multiplyScalar(RAD + P.alt); sun.position.copy(sun.target.position).addScaledVector(P.n, 62).addScaledVector(P.s, 38).addScaledVector(V().crossVectors(P.n, P.s), 22); U.uSun.value.copy(sun.position).sub(sun.target.position).normalize(); dome.position.copy(cam.position); dome.material.uniforms.uUp.value.copy(P.n);
 }
 let eye = P.alt, last = performance.now(), tHud = 0, tPos = 0, T0 = 0;
@@ -442,15 +467,16 @@ function frame(now) {
   if (down && on) seen = true; if (tap && seen) { tap = 0; down = false; lastCell = null; ray = null; }
   drops.count = 0; const spit = now - emptying < 250 && on && !globe; if (use || spit) { const n = P.n, sz = .5 + Math.min(4, (use ? G.straw : G.mouth) * .35), a = use ? aim.at : cam.position.clone().addScaledVector(dir, 3).addScaledVector(n, -1.4), m = cam.position.clone().addScaledVector(dir, .5).addScaledVector(n, -.35), o = V(); for (let i = 0; i < 22; i++) { const q = (T0 * 1.6 + i / 22) % 1; o.lerpVectors(a, m, use ? q : 1 - q).addScaledVector(n, spit ? Math.sin(q * 3.1) * .5 : 0).addScaledVector(P.f, Math.sin(i * 9) * .1); setM(drops, null, o.x, o.y, o.z, 0, sz, sz, sz, '#ffffff'); } flushI(drops); }
   loop('slurp', use ? 1 : 0);
-  LEVEL += ((S ? S.level : 0) - LEVEL) * Math.min(1, dt * 3); seaU.t.value = T0; seaU.r.value = RAD + LEVEL; $('under').style.opacity = on && !globe && eye + 1.62 < LEVEL ? .55 : 0;
+  LEVEL += ((S ? S.level : 0) - LEVEL) * Math.min(1, dt * 3); seaU.t.value = T0; seaU.r.value = RAD + LEVEL; $('under').style.opacity = isWet() && !post() ? .08 : 0;
   for (const f of float) { const swim = HG[f.c] < LEVEL - .2, h = swim ? LEVEL : HG[f.c] + .3; f.h += (h - f.h) * Math.min(1, dt * 3); up(f.c, f.g.position).multiplyScalar(RAD + f.h + (swim ? Math.sin(T0 * 1.3 + f.p) * .05 : 0)); f.g.quaternion.copy(f.q); if (swim) { f.g.rotateX(Math.sin(T0 * 1.1 + f.p) * .09); f.g.rotateZ(Math.cos(T0 * .9 + f.p) * .09); } }
   sky.rotation.y = T0 * .006; for (const g of gulls) { const a = T0 * (.16 + g.i * .03) + g.i * 2, th = (20 + g.i * 6) / RAD; g.g.position.setFromSphericalCoords(RAD + 9 + g.i * 2 + Math.sin(T0 + g.i), th, a); g.g.up.copy(g.g.position).normalize(); g.g.lookAt(V().setFromSphericalCoords(RAD + 9 + g.i * 2, th, a + .1)); g.L.rotation.z = -Math.sin(T0 * 6 + g.i) * .45; g.Q.rotation.z = -g.L.rotation.z; }
-  for (const m of machines.values()) { if (m.s < 1) m.s = Math.min(1, m.s + dt * 5); if (m.b.q > 0) m.run += dt; if (m.bad) m.warn.position.copy(m.up).multiplyScalar(RAD + HG[m.i] + 3.9 + Math.sin(T0 * 4) * .15); } pace(dt); drawMachines(); drawDeco(); for (const a of avatars.values()) if (a.to) a.pose(a.to.straw, a.to.mouth, a.to.full, a.to.pail, dt);
+  for (const m of machines.values()) { if (m.s < 1) m.s = Math.min(1, m.s + dt * 5); if (m.b.q > 0) m.run += dt; if (m.bad) m.warn.position.copy(m.up).multiplyScalar(RAD + HG[m.i] + 3.9 + Math.sin(T0 * 4) * .15); } pace(dt); drawMachines(); drawDeco();
   drawHoses(now); crates.count = 0; const q = T0 * .9 % 1; for (const b of beltRun) { D.matrix.copy(b.m).setPosition(b.a.x + (b.b.x - b.a.x) * q, b.a.y + (b.b.y - b.a.y) * q, b.a.z + (b.b.z - b.a.z) * q); if (crates.count < MAXI) { crates.setMatrixAt(crates.count, D.matrix); crates.setColorAt(crates.count++, K.set(b.c)); } } if (beltRun.length) flushI(crates);
-  for (const v of avatars.values()) if (v.to) { v.g.position.lerp(v.to.p, Math.min(1, dt * 10)); by.copy(v.g.position).normalize(); bz.copy(v.to.f).negate(); bx.crossVectors(by, bz).normalize(); bz.crossVectors(bx, by); view.makeBasis(bx, by, bz); v.g.quaternion.setFromRotationMatrix(view); v.st.scale.setScalar(1 + v.to.straw * .35); v.g.children[1].position.y = 1.5 + (v.to.use ? Math.sin(T0 * 20) * .03 : 0); }
+  for (const v of avatars.values()) if (v.to) { v.g.position.lerp(v.to.p, Math.min(1, dt * 10)); by.copy(v.g.position).normalize(); bz.copy(v.to.f).negate(); bx.crossVectors(by, bz).normalize(); bz.crossVectors(bx, by); view.makeBasis(bx, by, bz); v.g.quaternion.setFromRotationMatrix(view); const h = RAD + LEVEL - v.g.position.length(); v.pose(v.to.straw, v.to.mouth, v.to.full, v.to.pail, dt, v.to.use, h > .95); if (h > 1.9) heads.push([v.g.position.clone().addScaledVector(by, 1.5), by.clone(), h - 1.5]); }
+  if (isWet()) heads.push([cam.position.clone().addScaledVector(P.f, .7).addScaledVector(P.n, -.45), P.n, deep + .45]); drift(cam, P.n, T0, isWet(), heads); heads.length = 0;
   if (on && now - tHud > 120) { tHud = now; hud(); ambience(); } if (on) compass(); if (on && now - tPos > 100) { tPos = now; send({ a: 'pos', p: P.n.clone().multiplyScalar(RAD + P.alt).toArray().map(v => +v.toFixed(3)), f: P.f.toArray().map(v => +v.toFixed(3)), u: use, t: target }); }
-  R.render(scene, cam);
+  if (post()) paint(R, scene, cam, { blur: LOOK.blur ? 1 : 0, rich: LOOK.step === 2, near: playing && !globe, sun: U.uSun.value, day: U.uDay.value, wet: isWet(), up: P.n, tint: murkLight.copy(fog.color).multiplyScalar(1.6), dt: dt || .016 }); else { R.setRenderTarget(null); R.info.autoReset = true; R.render(scene, cam); }
 }
 buildPlanet(crewPick); home(); const size = () => { R.setSize(innerWidth, innerHeight, false); cam.aspect = aspect(); cam.fov = aspect() < 1 ? 86 : 72; cam.updateProjectionMatrix(); }; addEventListener('resize', size); size();
 icons(); requestAnimationFrame(frame);
-window.__ozean = { sound: soundState, P, cam, aim, V, up, side, wet, ground, home, stick, get shore() { return shore; }, get at() { return at; }, get g() { return { RAD, GRID, CELLS, OFFICE, START, H, cellAt, dist }; }, get S() { return S; }, get G() { return G; }, get layout() { return layout; }, get solo() { return solo; }, slot: pickSlot, globe: setGlobe, draw: () => R.info.render };
+window.__ozean = { look: LOOK, sound: soundState, P, cam, aim, V, up, side, wet, ground, home, stick, get shore() { return shore; }, get at() { return at; }, get g() { return { RAD, GRID, CELLS, OFFICE, START, H, cellAt, dist }; }, get S() { return S; }, get G() { return G; }, get layout() { return layout; }, get solo() { return solo; }, slot: pickSlot, globe: setGlobe, draw: () => R.info.render };
