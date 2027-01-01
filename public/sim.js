@@ -16,37 +16,61 @@ export const SKILL = { // jeder für sich, in kleinen Schritten
   size: { name: 'Mundgröße', info: '5 % mehr Platz im Mund', base: 10, grow: 1.18, max: 60 },
   suck: { name: 'Saugkraft', info: '5 % schneller trinken', base: 10, grow: 1.18, max: 60 },
   speed: { name: 'Tempo', info: '5 % schneller laufen und schwimmen', base: 20, grow: 1.3, max: 20 },
+  air: { name: 'Luft', info: '5 % länger tauchen', base: 20, grow: 1.2, max: 40 },
   carry: { name: 'Tragekraft', info: 'Ein voller Eimer bremst 5 % weniger', base: 100, grow: 1.3, max: 20 },
 };
 export const skill = (g, k) => k === 'speed' ? 1 + .05 * (g.sk.speed | 0) : k === 'carry' ? 1 - .05 * (g.sk.carry | 0) : 1.05 ** (g.sk[k] | 0); // carry: so viel Bremswirkung bleibt
+export const AIR = 25, breath = g => AIR * skill(g, 'air'); // Sekunden unter Wasser
 export const holds = g => MOUTHS[g.mouth].v * skill(g, 'size');
 export const SCOOP = 3, DUMP = .7, ARM = 9, DUMP_REACH = 6.5; // Sekunden für einen vollen Eimer, fürs Ausleeren; Meter
 
 // ---------- Bauteile: liegen im Inventar dessen, der sie gekauft oder abgebaut hat. at: ab so viel Prozent leerem Ozean
+// kw: Strombedarf bei voller Leistung. gen: Stromquelle mit so viel Kilowatt bei bestem Wetter. store/power/eff: Stromspeicher in Kilowattsekunden
 export const BUILD = {
-  pipe:    { name: 'Rohr', cost: 6, grow: 1, at: 2, pack: 10, info: 'Leitet Wasser weiter' },
-  pump:    { name: 'Pumpe', cost: 400, grow: 1.15, at: 2, rate: .5, pack: 1, info: 'Saugt Wasser aus der Nähe an' },
-  station: { name: 'Ausleerstation', cost: 1200, grow: 1.5, at: 4, pack: 1, info: 'Kauft Wasser, aus Mund, Eimer, Rohr oder Band' },
-  filter:  { name: 'Sandfilter', cost: 500, grow: 1.15, at: 10, rate: 1.5, pack: 1, from: 1, value: 1.2, info: 'Macht Meerwasser 1,20 € wert' },
-  desal:   { name: 'Entsalzer', cost: 3000, grow: 1.15, at: 25, rate: 2.5, pack: 1, from: 1.2, value: 1.5, info: 'Macht gefiltertes Wasser 1,50 € wert' },
-  fizz:    { name: 'Sprudler', cost: 12000, grow: 1.15, at: 40, rate: 4, pack: 1, from: 1.5, value: 1.8, info: 'Macht entsalztes Wasser 1,80 € wert' },
-  lemo:    { name: 'Limo-Mixer', cost: 30000, grow: 1.15, at: 55, rate: 5, pack: 1, from: 1.8, value: 2.2, info: 'Macht Sprudel 2,20 € wert' },
-  bottle:  { name: 'Abfüller', cost: 80000, grow: 1.15, at: 70, rate: 6, pack: 1, times: 3 / 2.2, info: 'Limo in Flaschen ist 3 € wert' },
+  camel:   { name: 'Kamel', cost: 120, grow: 1.35, at: .6, pack: 1, info: 'Läuft allein zum Wasser und zurück. Muss neben einer Ausleerstation stehen' },
+  wind:    { name: 'Windrad', cost: 150, grow: 1.1, at: 2, pack: 1, gen: 4, info: 'Macht Strom, mal mehr, mal weniger' },
+  pole:    { name: 'Strommast', cost: 25, grow: 1, at: 2, pack: 1, info: 'Versorgt alles im Umkreis von 9 m. Masten verbinden sich bis 18 m' },
+  pipe:    { name: 'Rohr', cost: 6, grow: 1, at: 2.5, pack: 10, info: 'Leitet Wasser weiter' },
+  pump:    { name: 'Pumpe', cost: 350, grow: 1.16, at: 2.5, rate: .5, pack: 1, kw: 1, info: 'Saugt Wasser aus der Nähe an. Braucht Strom' },
+  station: { name: 'Ausleerstation', cost: 1200, grow: 1.5, at: 4, pack: 1, info: 'Kauft Wasser, aus Mund, Eimer, Rohr, Band oder vom Kamel' },
+  valve:   { name: 'Ventil', cost: 200, grow: 1, at: 6, rate: 24, pack: 1, info: 'Teilt ein Rohr auf drei Ausgänge auf, in Prozent einstellbar' },
+  battery: { name: 'Batterie', cost: 700, grow: 1.1, at: 8, pack: 1, store: 1800, power: 12, eff: 1, info: 'Speichert überschüssigen Strom für Nacht und Flaute' },
+  solar:   { name: 'Solarpanel', cost: 1000, grow: 1.1, at: 8, pack: 1, gen: 16, info: 'Macht viel Strom, aber nur auf der Tagseite' },
+  filter:  { name: 'Sandfilter', cost: 600, grow: 1.15, at: 10, rate: 1.5, pack: 1, kw: .5, from: 1, value: 1.2, info: 'Macht Meerwasser 1,20 € wert' },
+  tower:   { name: 'Wasserturm', cost: 2000, grow: 1.15, at: 15, rate: 12, pack: 1, hold: 3000, info: 'Sammelt bis zu 3.000 Liter und lässt sie ohne Strom ablaufen' },
+  dive:    { name: 'Tauchpumpe', cost: 9000, grow: 1.2, at: 20, rate: 2, pack: 1, kw: 4, info: 'Starke Pumpe mit doppelt so langem Schlauch. Braucht viel Strom' },
+  desal:   { name: 'Entsalzer', cost: 3500, grow: 1.15, at: 25, rate: 2.5, pack: 1, kw: 2, from: 1.2, value: 1.5, salt: .15, info: 'Macht gefiltertes Wasser 1,50 € wert. Das Salz bringt 0,15 € pro Liter extra' },
+  fizz:    { name: 'Sprudler', cost: 12000, grow: 1.15, at: 40, rate: 4, pack: 1, kw: 2, from: 1.5, value: 1.8, info: 'Macht entsalztes Wasser 1,80 € wert' },
+  lemo:    { name: 'Limo-Mixer', cost: 30000, grow: 1.15, at: 55, rate: 5, pack: 1, kw: 3, from: 1.8, value: 2.2, info: 'Macht Sprudel 2,20 € wert' },
+  bottle:  { name: 'Abfüller', cost: 80000, grow: 1.15, at: 70, rate: 6, pack: 1, kw: 4, times: 3 / 2.2, info: 'Limo in Flaschen ist 3 € wert' },
   belt:    { name: 'Fließband', cost: 120, grow: 1, at: 70, pack: 10, info: 'Bringt Flaschen vom Abfüller zur Station' },
+  electro: { name: 'Elektrolyse', cost: 60000, grow: 1.15, at: 78, pack: 1, store: 40000, power: 80, eff: .7, h2: .25, info: 'Speichert sehr viel Strom als Wasserstoff, 70 % kommen zurück. Ist sie voll, verkauft sie den Rest' },
 };
+export const SOURCE = t => BUILD[t].gen || BUILD[t].store, POWERED = t => !!(BUILD[t].kw || SOURCE(t)); // hängt am Stromnetz
+export const GRID_R = { pole: 9, link: 18, near: 5 }, CAMEL = { load: 8, speed: 2.5, stop: 6, near: 9 }; // Meter; Liter, Meter pro Sekunde, Sekunden fürs Trinken und Ausleeren
+export const SPLITS = [['gleich', 1, 1, 1], ['50 / 25 / 25', 2, 1, 1], ['80 / 10 / 10', 8, 1, 1], ['0 / 50 / 50', 0, 1, 1]]; // Ventil: geradeaus, rechts, links. Ein Ausgang ohne Rohr bekommt nichts
+export const DAY = 1440; // Sekunden, die ein Tag dauert
+// Richtung zur Sonne, von der Mitte der Kugel aus. Zu Beginn ist auf der Startinsel Mittag
+export const sunDir = t => { const a = t / DAY * 2 * Math.PI, l = Math.hypot(1, .35); return [Math.sin(a) / l, Math.cos(a) / l, .35 / l]; };
+export const windAt = t => .75 + .25 * Math.sin(t / 83) * Math.cos(t / 211);
 export const UP = { // gilt für alle
   price: { name: 'Mehr Geld pro Liter', info: '5 % vom Grundpreis mehr', base: 60, grow: 1.15, max: 80, at: 0 },
-  pump:  { name: 'Stärkere Pumpen', info: 'Pumpen fördern 5 % mehr', base: 600, grow: 1.15, max: 120, at: 3, f: 1.05 },
+  pump:  { name: 'Stärkere Pumpen', info: 'Pumpen fördern 5 % mehr', base: 700, grow: 1.16, max: 120, at: 3, f: 1.05 },
   hose:  { name: 'Längere Saugschläuche', info: 'Pumpen reichen 2 m weiter', base: 400, grow: 1.25, max: 30, at: 3 },
   pipe:  { name: 'Dickere Rohre', info: 'Jedes Rohrnetz schafft 10 % mehr', base: 400, grow: 1.2, max: 60, at: 5, f: 1.1 },
+  camel: { name: 'Schnellere Kamele', info: 'Kamele laufen 5 % schneller', base: 120, grow: 1.3, max: 25, at: 1, f: 1.05 },
+  hump:  { name: 'Größere Höcker', info: 'Kamele tragen 5 % mehr', base: 120, grow: 1.3, max: 25, at: 1, f: 1.05 },
+  power: { name: 'Bessere Stromquellen', info: 'Windräder und Solarpanels liefern 5 % mehr', base: 500, grow: 1.15, max: 120, at: 3, f: 1.05 },
   mach:  { name: 'Schnellere Maschinen', info: 'Filter, Mixer, Abfüller und Bänder schaffen 5 % mehr', base: 600, grow: 1.15, max: 120, at: 12, f: 1.05 },
 };
 export const ZONES = [[0, 'Startinsel'], [5, 'Sandbänke'], [15, 'Korallenriff'], [30, 'Schiffswracks'], [50, 'Versunkene Stadt'], [75, 'Tiefsee'], [95, 'Tiefster Graben']];
 export const PIPE_CAP = 8, BELT_CAP = 40, HOSE = 14;
 
 // ---------- Ozean: ein einziger Wasserstand. Je mehr Leute, desto mehr Wasser. Eingestellt mit test/bot.mjs auf rund 10 Stunden
-const LITRES = [[1, 8.5e6], [2, 10.8e6], [4, 14e6], [8, 19.6e6], [16, 30.4e6]], CURVE = .33, EASE = 400;
+const LITRES = [[1, 32.8e6], [2, 38.6e6], [4, 44.5e6], [8, 52.4e6], [16, 66.1e6]], CURVE = .33, EASE = 400;
 export const total = crew => { let k = 0; while (k < 3 && crew > LITRES[k + 1][0]) k++; const [a, A] = LITRES[k], [b, B] = LITRES[k + 1]; return Math.round(A * (B / A) ** (Math.log(crew / a) / Math.log(b / a)) / 1000) * 1000; };
+const ALT = { 1: 8.5e6, 2: 10.8e6, 4: 14e6, 8: 19.6e6, 16: 30.4e6 }; // Wassermenge in Version 3, damit alte Welten ihren Wasserstand behalten
+const oldTotal = crew => { const k = [1, 2, 4, 8].findLast(n => n <= crew), a = ALT[k], b = ALT[2 * k] ?? a; return Math.round(a * (b / a) ** Math.log2(crew / k) / 1000) * 1000; };
 // Anteil des leeren Ozeans (0 bis 1). Anfangs sinkt der Spiegel pro Liter schneller, damit von Anfang an Land auftaucht
 export const drainedShare = (d, all) => ((d + EASE) ** CURVE - EASE ** CURVE) / ((all + EASE) ** CURVE - EASE ** CURVE);
 
@@ -54,15 +78,29 @@ export const stepCost = (k, n) => n < k.max ? Math.round(k.base * k.grow ** n) :
 const num = (v, lo, hi) => typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi;
 const vec = (v, hi) => Array.isArray(v) && v.length === 3 && v.every(n => num(n, -hi, hi));
 
+// Wasseranschluss eines Bauteils auf einer Seite: n = Rohr oder Pumpe, i = Eingang, o = Ausgang, p und r = Ausgänge des Ventils nach rechts und links
+export function port(b, side) {
+  if (b.t === 'pipe' || b.t === 'pump' || b.t === 'dive') return 'n'; if (!BUILD[b.t].rate) return '';
+  const k = (side - b.d + 4) % 4; if (k === 2) return 'i'; if (k === 0) return b.t === 'bottle' ? '' : 'o'; return b.t === 'valve' ? k === 1 ? 'p' : 'r' : '';
+}
+// Stromkabel: welche Masten, Quellen und Maschinen hängen zusammen. Liefert Kabel als Paare von Feldern
+export function wiring(g, map) {
+  const all = [], hubs = [], lines = []; for (const [i, b] of map) if (b.t === 'pole') hubs.push([i, b.t]); else if (POWERED(b.t)) { all.push([i, b.t]); if (SOURCE(b.t)) hubs.push([i, b.t]); }
+  hubs.forEach(([i, t], n) => { const r = GRID_R[t === 'pole' ? 'pole' : 'near']; if (t === 'pole') for (let m = n + 1; m < hubs.length; m++) if (hubs[m][1] === 'pole' && g.dist(i, hubs[m][0]) <= GRID_R.link) lines.push([i, hubs[m][0]]); for (const [j, u] of all) if (j !== i && g.dist(i, j) <= r && !(t !== 'pole' && SOURCE(u) && j < i)) lines.push([i, j]); });
+  return lines;
+}
+
 export class World {
   constructor(save, now = Date.now(), crew = 1) {
-    this.crew = save?.crew || Math.max(1, Math.min(MAX_CREW, Math.round(crew) || 1)); this.g = globe(this.crew); this.all = total(this.crew);
-    Object.assign(this, { money: 0, earned: 0, time: 0, drained: 0, done: false, last: now, away: null, up: { price: 0, pump: 0, hose: 0, pipe: 0, mach: 0 }, gear: {} });
-    this.b = new Map(); this.players = new Map(); this.dirty = true; this.version = 0; this.events = []; this.flow = { litres: 0, cash: 0 };
+    this.crew = save?.crew || Math.max(1, Math.min(MAX_CREW, Math.round(crew) || 1)); this.g = globe(this.crew); this.all = save?.all || total(this.crew);
+    Object.assign(this, { money: 0, earned: 0, time: 0, drained: 0, done: false, last: now, away: null, up: Object.fromEntries(Object.keys(UP).map(k => [k, 0])), gear: {} });
+    this.b = new Map(); this.players = new Map(); this.dirty = true; this.version = 0; this.events = []; this.flow = { litres: 0, cash: 0, gen: 0, draw: 0, need: 0, salt: 0 }; this.grids = []; this.wired = false; this.until = Infinity; this.step = 6;
     if (save) {
       for (const k of ['money', 'earned', 'time', 'drained', 'done', 'last']) this[k] = save[k];
+      if (save.v === 3) { const s = drainedShare(save.drained, oldTotal(this.crew)), e = EASE ** CURVE; this.drained = (s * ((this.all + EASE) ** CURVE - e) + e) ** (1 / CURVE) - EASE; } // gleicher Wasserstand im größeren Ozean
       Object.assign(this.up, save.up); for (const k in save.gear) this.gear[k] = { ...save.gear[k], sk: { ...save.gear[k].sk }, inv: { ...save.gear[k].inv } };
-      for (const [i, t, d] of save.b) if (BUILD[t]) this.b.set(i, { t, d });
+      for (const [i, t, d, x] of save.b) if (BUILD[t]) this.b.set(i, { t, d, ...x });
+      if (save.v === 3) for (const b of this.b.values()) if (BUILD[b.t].kw) b.free = 1; // Maschinen aus Version 3 laufen ohne Strom weiter
     }
     this.sink(0); if (save) this.catchUp(now);
   }
@@ -83,99 +121,113 @@ export class World {
   }
   wet(i) { return this.g.H[i] < this.level - .01; }
   nextWet(i, b = {}) { // nächstes nasses Feld in Reichweite einer Pumpe, sonst -1. Merkt sich das Ergebnis, weil der Spiegel nur sinkt
-    if (b.to >= 0 && this.wet(b.to)) return b.to; if (b.dry === this.reach) return -1;
-    const { NB, dist } = this.g, seen = new Set([i]), far = this.reach; let ring = [i], best = -1, bd = Infinity, extra = 0;
+    if (b.to >= 0 && this.wet(b.to)) return b.to; const far = b.t === 'camel' ? 1e9 : this.reach * (b.t === 'dive' ? 2 : 1); if (b.dry === far) return -1;
+    const { NB, dist } = this.g, seen = new Set([i]); let ring = [i], best = -1, bd = Infinity, extra = 0;
     while (ring.length && extra < 3) { const next = []; for (const c of ring) { const d = dist(i, c); if (d > far) continue; if (d < bd && this.wet(c)) { bd = d; best = c; } for (let s = 0; s < 4; s++) { const j = NB[c * 4 + s]; if (!seen.has(j)) { seen.add(j); next.push(j); } } } if (best >= 0) extra++; ring = next; }
     b.to = best; b.dry = best < 0 ? far : 0; return best;
   }
 
-  // ---------- Wasserfluss. Gerechnet wird mit Mengen pro Sekunde, nicht mit einzelnen Tropfen.
+  // ---------- Strom: wer hängt an welchem Netz. Nur nach Umbauten neu
+  wire() {
+    this.wired = true; const par = new Map(), find = k => { while (par.get(k) !== k) k = par.get(k); return k; }; for (const [i, b] of this.b) if (b.t === 'pole' || POWERED(b.t)) par.set(i, i);
+    for (const [a, b] of wiring(this.g, this.b)) par.set(find(a), find(b));
+    const nets = new Map(); for (const i of par.keys()) { const b = this.b.get(i), k = find(i); let n = nets.get(k); if (!n) nets.set(k, n = { src: [], use: [], store: [], f: 1 }); b.grid = n; if (BUILD[b.t].gen) n.src.push([i, b]); else if (BUILD[b.t].store) n.store.push(b); else if (BUILD[b.t].kw && !b.free) n.use.push(b); }
+    this.grids = [...nets.values()];
+  }
   solve() {
-    this.dirty = false; this.version++;
-    const { NB, BACK } = this.g, par = new Map(), find = k => { let p = k; while (par.get(p) !== p) p = par.get(p); par.set(k, p); return p; };
-    const port = (i, side) => { // Anschluss von Gebäude i auf der Seite side
-      const b = this.b.get(i); if (!b) return null;
-      if (b.t === 'pipe' || b.t === 'pump') return 'n' + i;
-      if (b.t === 'belt' || b.t === 'station') return null;
-      if (side === (b.d + 2) % 4) return 'i' + i;
-      if (side === b.d && b.t !== 'bottle') return 'o' + i;
-      return null;
-    };
-    for (const [i, b] of this.b) for (const k of ['n', 'i', 'o']) par.set(k + i, k + i);
-    const toOffice = new Set();
-    for (const i of this.b.keys()) {
-      for (let s = 0; s < 4; s++) {
-        const p = port(i, s); if (!p) continue;
-        const j = NB[i * 4 + s];
-        if (this.isSink(j)) { toOffice.add(p); continue; }
-        const q = port(j, BACK[i * 4 + s]); if (q) par.set(find(p), find(q));
-      }
+    if (!this.wired) this.wire(); this.dirty = false; this.version++; const gain = this.mult('power'), sun = sunDir(this.time), wind = windAt(this.time), { DIR } = this.g;
+    let weather = false; this.store = []; this.takers = [];
+    for (const b of this.b.values()) { if (BUILD[b.t].store || b.t === 'tower') { b.w ??= 0; b.wv ??= 1; b.p = 0; b.in = 0; this.store.push(b); const max = BUILD[b.t].store || BUILD.tower.hold; if (!b.w) b.on = false; else if (b.w > max * .03) b.on = true; if (b.w >= max) b.brim = true; else if (b.w < max * .97) b.brim = false; } // on und brim verhindern, dass ein fast leerer oder fast voller Speicher hin und her schaltet
+      if (b.t === 'pump' || b.t === 'dive' || b.t === 'camel') this.takers.push(b); }
+    for (const n of this.grids) {
+      n.gen = 0; for (const [i, b] of n.src) { weather = true; b.now = BUILD[b.t].gen * gain * (b.t === 'wind' ? wind : Math.min(1, 1.3 * Math.max(0, DIR[i * 3] * sun[0] + DIR[i * 3 + 1] * sun[1] + DIR[i * 3 + 2] * sun[2]))); n.gen += b.now; }
+      n.have = n.gen + n.store.reduce((a, b) => a + (b.on ? BUILD[b.t].power : 0), 0); n.f = n.have > 0 ? 1 : 0;
     }
-    const nets = new Map();
-    const net = k => { const r = find(k); let n = nets.get(r); if (!n) nets.set(r, n = { src: [], sink: [], office: false, pipe: false, f: 0, v: 0 }); return n; };
-    const mach = [], M = this.mult('mach');
+    // Erst mit vollem Strom rechnen. Reicht er in einem Netz nicht, laufen dort alle im gleichen Maß langsamer
+    for (let k = 0; k < 4; k++) {
+      this.water(); let ok = true;
+      for (const n of this.grids) { n.draw = n.use.reduce((a, b) => a + BUILD[b.t].kw * b.e.q / b.e.full, 0); n.need ??= 0; if (!k) n.need = n.draw; if (n.draw > n.have * 1.002) { n.f *= n.have / n.draw; ok = false; } }
+      if (ok) break;
+    }
+    let until = weather ? this.step : Infinity, gen = 0, draw = 0, need = 0, h2 = 0;
+    for (const n of this.grids) { // Überschuss in die Speicher, Mangel aus den Speichern
+      gen += n.gen; draw += n.draw; need += n.need; let net = n.gen - n.draw; const up = net > 0;
+      for (const t of ['battery', 'electro']) { const l = n.store.filter(b => b.t === t && (up ? b.w < BUILD[t].store || t === 'electro' : b.on)), p = Math.min(Math.abs(net), l.length * BUILD[t].power) / (l.length || 1); for (const b of l) { if (up) { if (b.w >= BUILD[t].store) h2 += p * BUILD[t].h2; else b.p = p * BUILD[t].eff; } else b.p = -p; net += up ? -p : p; } }
+      for (const b of n.store) { b.s = b.w >= BUILD[b.t].store ? 'full' : b.p > 1e-6 ? 'load' : b.p < -1e-6 ? 'give' : n.use.length || n.src.length ? 'ok' : 'alone'; } for (const [, b] of n.src) b.s = !n.use.length && !n.store.length ? 'alone' : b.now < .01 ? 'night' : 'ok';
+    }
+    for (const b of this.store) { const max = b.t === 'tower' ? BUILD.tower.hold : BUILD[b.t].store; if (b.p > 1e-6 && b.w < max) until = Math.min(until, (max - b.w) / b.p); if (b.p < -1e-6) until = Math.min(until, b.w / -b.p); }
+    this.until = until; Object.assign(this.flow, { gen, draw, need, h2 }); this.flow.cash += h2;
+  }
+  // ---------- Wasserfluss. Gerechnet wird mit Mengen pro Sekunde, nicht mit einzelnen Tropfen.
+  water() {
+    const { NB, BACK, dist } = this.g, par = new Map(), find = k => { let p = k; while (par.get(p) !== p) p = par.get(p); par.set(k, p); return p; };
+    const key = (i, side) => { const b = this.b.get(i), p = b ? port(b, side) : ''; return p && p + i; };
+    for (const i of this.b.keys()) for (const k of 'niopr') par.set(k + i, k + i);
+    const toOffice = new Set();
+    for (const i of this.b.keys()) for (let s = 0; s < 4; s++) {
+      const p = key(i, s); if (!p) continue; const j = NB[i * 4 + s];
+      if (this.isSink(j)) { toOffice.add(p); continue; } const q = key(j, BACK[i * 4 + s]); if (q) par.set(find(p), find(q));
+    }
+    const nets = new Map(), net = k => { const r = find(k); let n = nets.get(r); if (!n) nets.set(r, n = { src: [], sink: [], office: false, pipe: false, f: 0, v: 0 }); return n; };
+    const mach = [], M = this.mult('mach'), T = BUILD.tower; let litres0 = 0, cash0 = 0;
     for (const [i, b] of this.b) {
-      const e = { i, b, lim: 1, in: 0, v: 0, cap: 0, out: null, s: '' };
-      if (b.t === 'station') continue;
+      const B = BUILD[b.t]; if (b.t === 'station' || b.t === 'pole' || SOURCE(b.t)) continue;
       if (b.t === 'pipe') { net('n' + i).pipe = true; b.net = net('n' + i); continue; }
       if (b.t === 'belt') { b.load = 0; b.v = 0; continue; }
-      b.e = e;
-      if (b.t === 'pump') {
-        e.wet = this.nextWet(i, b) >= 0;
-        e.cap = e.wet ? BUILD.pump.rate * this.mult('pump') : 0; e.v = 1;
-        e.out = net('n' + i); e.out.src.push(e);
-      } else {
-        e.cap = BUILD[b.t].rate * M; e.inNet = net('i' + i); e.inNet.sink.push(e);
-        if (b.t !== 'bottle') { e.out = net('o' + i); e.out.src.push(e); }
-        else e.path = this.beltPath(i, b.d);
+      const e = b.e = { i, b, in: 0, v: 0, cap: 0, outs: [], bl: 1, src: false, s: '' }; b.pf = !B.kw || b.free ? 1 : b.grid.f;
+      if (b.t === 'camel') { // pendelt zwischen Ausleerstation und nächstem Wasser
+        const to = this.nextWet(i, b), d = to < 0 ? 0 : dist(i, to); e.src = true; e.v = 1; e.full = CAMEL.load * this.mult('hump') / (2 * d / (CAMEL.speed * this.mult('camel')) + CAMEL.stop); e.q = to >= 0 && this.nearSink(i) ? e.full : 0; e.s = to < 0 ? 'dry' : e.q ? 'ok' : 'nostation'; litres0 += e.q; cash0 += e.q; continue;
+      }
+      const out = (k, w) => { const s = { e, w, lim: 1, n: net(k + i) }; e.outs.push(s); s.n.src.push(s); };
+      if (b.t === 'pump' || b.t === 'dive') { e.src = true; e.v = 1; e.wet = this.nextWet(i, b) >= 0; e.full = B.rate * this.mult('pump'); e.cap = e.wet ? e.full * b.pf : 0; out('n', 1); }
+      else {
+        e.full = B.rate * (B.kw ? M : this.mult('pipe')); e.cap = e.full * b.pf; e.inNet = net('i' + i); e.inNet.sink.push(e); e.v = b.t === 'tower' ? b.wv : 0;
+        if (b.t === 'valve') { const q = SPLITS[b.m | 0]; out('o', q[1]); out('p', q[2]); out('r', q[3]); } else if (b.t !== 'bottle') out('o', 1); else e.path = this.beltPath(i, b.d);
       }
       mach.push(e);
     }
     for (const p of toOffice) net(p).office = true;
     const pipeCap = PIPE_CAP * this.mult('pipe'), beltCap = BELT_CAP * M;
-    const amount = e => (e.b.t === 'pump' ? e.cap : e.in) * (e.b.t === 'pump' ? e.lim : 1);
-    let litres = 0, cash = 0;
-    for (let it = 0; it < 60; it++) {
-      litres = cash = 0;
-      for (const e of mach) { e.next = 0; }
-      for (const b of this.b.values()) if (b.t === 'belt') { b.load = 0; b.v = 0; }
-      let change = 0;
+    const lim = e => e.outs.length ? Math.min(1, e.outs.reduce((a, s) => a + s.w * s.lim, 0) / (e.sum ??= e.outs.reduce((a, s) => a + s.w, 0))) : e.bl;
+    const give = e => e.src ? e.cap * lim(e) : e.b.t === 'tower' ? (e.b.on ? e.cap : Math.min(e.in, e.cap)) * lim(e) : e.in; // was hinten herauskommt
+    const amount = s => { const q = give(s.e); if (s.e.outs.length === 1) return q; let a = 0; for (const o of s.e.outs) a += o.w * o.lim; return a > 0 ? q * s.w * s.lim / a : 0; };
+    const want = e => e.b.t !== 'tower' ? e.cap * lim(e) : !e.b.brim ? e.cap : give(e);
+    let litres = 0, cash = 0, salt = 0;
+    for (let it = 0; it < 80; it++) {
+      litres = litres0; cash = cash0; let change = 0; for (const e of mach) e.next = 0; for (const b of this.b.values()) if (b.t === 'belt') { b.load = 0; b.v = 0; }
       for (const n of nets.values()) {
-        let f = 0, val = 0;
-        for (const e of n.src) { const q = amount(e); f += q; val += q * this.outValue(e); }
-        n.v = f > 0 ? val / f : 0;
-        let room = n.pipe ? Math.min(f, pipeCap) : f, took = 0;
-        const want = n.sink.reduce((a, e) => a + e.cap * e.lim, 0), share = want > 0 ? Math.min(1, room / want) : 0;
-        for (const e of n.sink) { e.next = e.cap * e.lim * share; e.v = n.v; took += e.next; }
-        if (n.office) { const rest = room - took; took += rest; litres += rest; cash += rest * n.v; }
+        let f = 0, val = 0; for (const s of n.src) { const q = amount(s); f += q; val += q * this.outValue(s.e); } n.v = f > 0 ? val / f : 0;
+        const room = n.pipe ? Math.min(f, pipeCap) : f; let took = 0; const w = n.sink.reduce((a, e) => a + want(e), 0), share = w > 0 ? Math.min(1, room / w) : 0;
+        for (const e of n.sink) { e.next = want(e) * share; e.v = n.v; took += e.next; }
+        if (n.office) { const rest = room - took; took += rest; cash += rest * n.v; }
         n.f = took; n.over = f > pipeCap && n.pipe;
-        if (f > 1e-9 && took < f * .999) for (const e of n.src) { const l = e.lim * Math.max(0, took / f); change = Math.max(change, e.lim - l); e.lim = l; }
+        if (f > 1e-9 && took < f * .999) for (const s of n.src) { const l = s.lim * Math.max(0, took / f); change = Math.max(change, s.lim - l); s.lim = l; }
       }
-      for (const e of mach) if (e.b.t !== 'pump') { change = Math.max(change, Math.abs(e.in - e.next) / e.cap); e.in = e.next; }
+      for (const e of mach) if (!e.src) { change = Math.max(change, Math.abs(e.in - e.next) / (e.cap || 1)); e.in = e.next; }
       for (const e of mach) if (e.b.t === 'bottle') {
-        if (!e.path) { if (e.lim) change = 1; e.lim = 0; e.in = 0; continue; }
-        for (const k of e.path) { const b = this.b.get(k); b.v = (b.v * b.load + e.in * this.outValue(e)) / (b.load + e.in || 1); b.load += e.in; }
-        litres += e.in; cash += e.in * this.outValue(e);
+        if (!e.path) { if (e.bl) change = 1; e.bl = 0; e.in = 0; continue; }
+        for (const k of e.path) { const b = this.b.get(k); b.v = (b.v * b.load + e.in * this.outValue(e)) / (b.load + e.in || 1); b.load += e.in; } cash += e.in * this.outValue(e);
       }
-      for (const e of mach) if (e.b.t === 'bottle' && e.path) {
-        const top = Math.max(0, ...e.path.map(k => this.b.get(k).load));
-        if (top > beltCap * 1.001) { e.lim *= beltCap / top; change = 1; }
-      }
+      for (const e of mach) if (e.b.t === 'bottle' && e.path) { const top = Math.max(0, ...e.path.map(k => this.b.get(k).load)); if (top > beltCap * 1.001) { e.bl *= beltCap / top; change = 1; } }
       if (change < .002 && it > 3) break;
     }
     for (const e of mach) {
-      const q = amount(e); e.q = q;
-      if (e.b.t === 'pump') e.s = !e.wet ? 'dry' : !e.out.pipe && !e.out.sink.length && !e.out.office ? 'nopipe' : q < e.cap * .01 ? 'blocked' : q < e.cap * .97 ? (e.out.over ? 'pipecap' : 'slow') : 'ok';
-      else if (e.b.t === 'bottle' && !e.path) e.s = 'nobelt';
-      else if (q < e.cap * .01) e.s = e.lim < .01 ? 'blocked' : 'noinput';
-      else e.s = BUILD[e.b.t].from && e.v < BUILD[e.b.t].from * .97 ? 'dirty' : q > e.cap * .97 ? 'full' : 'ok';
+      const b = e.b, B = BUILD[b.t], q = e.q = e.src ? give(e) : e.in, off = B.kw && !b.free && b.pf < .01; if (e.src) litres += q; if (B.salt && e.v >= B.from * .97) salt += q * B.salt;
+      if (b.t === 'tower') { const o = give(e); b.in = e.in; b.p = e.in - o; e.q = Math.max(e.in, o); }
+      const weak = B.kw && !b.free && b.pf < .97;
+      if (e.src) e.s = !e.wet ? 'dry' : off ? 'nopower' : !e.outs[0].n.pipe && !e.outs[0].n.sink.length && !e.outs[0].n.office ? 'nopipe' : q < e.cap * .01 ? 'blocked' : weak ? 'weak' : q < e.cap * .97 ? (e.outs[0].n.over ? 'pipecap' : 'slow') : 'ok';
+      else if (off) e.s = 'nopower'; else if (b.t === 'bottle' && !e.path) e.s = 'nobelt';
+      else if (b.t === 'tower') e.s = b.brim ? 'full' : b.p > .01 ? 'fill' : b.p < -.01 ? 'flow' : e.q > .01 ? 'ok' : 'noinput';
+      else if (q < e.cap * .01) e.s = lim(e) < .01 ? 'blocked' : 'noinput';
+      else e.s = B.from && e.v < B.from * .97 ? 'dirty' : weak ? 'weak' : q > e.cap * .97 ? 'full' : 'ok';
     }
-    this.flow = { litres, cash };
+    this.flow = { litres, cash: cash + salt, salt };
   }
   outValue(e) { // Wert pro Liter hinter einer Maschine. Ohne die nötige Vorstufe ändert sie nichts
-    const b = BUILD[e.b.t]; if (e.b.t === 'pump') return 1; if (e.b.t === 'bottle') return e.v * b.times;
+    const b = BUILD[e.b.t]; if (e.src) return 1; if (e.b.t === 'bottle') return e.v * b.times; if (e.b.t === 'valve') return e.v; if (e.b.t === 'tower') return e.b.on ? e.b.wv : e.v;
     return e.v >= b.from * .97 ? Math.max(e.v, b.value) : e.v;
   }
+  nearSink(i) { const { dist, OFFICE } = this.g; if (dist(i, OFFICE) < CAMEL.near) return true; for (const [j, b] of this.b) if (b.t === 'station' && dist(i, j) < CAMEL.near - 2) return true; return false; }
   isSink(j) { return this.g.isOffice(j) || this.b.get(j)?.t === 'station'; }
   beltNext(i) { // Ziel eines Bandes: Feldindex, 'office' oder null
     const { NB, BACK } = this.g, d = this.b.get(i).d, j = NB[i * 4 + d]; if (this.isSink(j)) return 'office';
@@ -192,8 +244,7 @@ export class World {
   // ---------- Zeit
   nearStation(c) { const { dist, OFFICE } = this.g; if (dist(c, OFFICE) < DUMP_REACH) return true; for (const [i, b] of this.b) if (b.t === 'station' && dist(c, i) < DUMP_REACH - 2) return true; return false; }
   tick(dt) {
-    if (this.dirty) this.solve();
-    if (this.done) return;
+    if (this.done) { if (this.dirty) this.solve(); return; }
     this.time += dt; const price = this.mult('price'); let cash = 0;
     for (const [pid, p] of this.players) {
       const g = this.me(pid), c = p.c ?? this.g.START;
@@ -204,15 +255,27 @@ export class World {
         else g.p += this.sink(Math.min(PAILS[g.pail].v / SCOOP * dt, PAILS[g.pail].v - g.p));
       }
     }
-    if (this.flow.litres > 0) { const want = this.flow.litres * dt, got = this.sink(want); cash += this.flow.cash * dt * got / want * price; for (const b of this.b.values()) if (b.t === 'pump' && b.to >= 0 && !this.wet(b.to)) { this.dirty = true; break; } }
+    cash += this.plant(dt) * price;
     this.money += cash; this.earned += cash;
     if (this.left <= 0) { this.done = true; this.dirty = true; this.events.push({ k: 'done' }); }
+  }
+  plant(dt) { // lässt die Anlage laufen und liefert den Ertrag zum Grundpreis. Rechnet genau bis zum nächsten Ereignis, etwa leere Batterie oder neues Wetter
+    let cash = 0;
+    while (dt > 1e-9) {
+      if (this.dirty) this.solve(); const s = Math.min(dt, Math.max(.05, this.until)); dt -= s; this.until -= s; if (this.until <= 1e-9) this.dirty = true;
+      const want = this.flow.litres * s, got = want > 0 ? this.sink(want) : 0; cash += this.flow.cash * s * (want > 0 ? got / want : 1);
+      for (const b of this.store) { const max = b.t === 'tower' ? BUILD.tower.hold : BUILD[b.t].store; if (b.t === 'tower' && b.in > 0) b.wv = (b.w * b.wv + b.in * s * b.e.v) / (b.w + b.in * s); b.w = Math.max(0, Math.min(max, b.w + b.p * s)); if (b.w < 1e-6) b.w = 0; if (b.w > max - 1e-6) b.w = max; }
+      for (const b of this.takers) if (b.to >= 0 && !this.wet(b.to)) { this.dirty = true; break; }
+      if (this.left <= 0) break;
+    }
+    return cash;
   }
   // Niemand da: Die Anlage läuft weiter, bis ihre Pumpen trockenfallen
   catchUp(now) {
     const sec = (now - this.last) / 1000; this.last = now; if (!(sec > 5)) return;
-    const m = this.money, l = this.left; let rest = sec;
-    while (rest > 0 && !this.done) { if (this.dirty) this.solve(); if (!this.flow.litres) break; const dt = Math.min(rest, Math.max(1, sec / 400)); this.tick(dt); rest -= dt; }
+    const m = this.money, l = this.left; let rest = sec; this.step = Math.max(6, sec / 1500); this.dirty = true;
+    while (rest > 0 && !this.done) { const dt = Math.min(rest, Math.max(1, sec / 400)), players = this.players; this.players = new Map(); this.tick(dt); this.players = players; rest -= dt; }
+    this.step = 6; this.dirty = true;
     this.events = []; if (sec > 60 && this.left < l) this.away = { sec: Math.round(sec), money: this.money - m, litres: l - this.left };
   }
 
@@ -247,27 +310,29 @@ export class World {
     if (m.a === 'build') {
       if (!Object.hasOwn(BUILD, m.t) || !cell(m.i) || ![0, 1, 2, 3].includes(m.d)) return 'Ungültig';
       const why = this.canBuild(m.t, m.i, pid); if (why) return why;
-      g.inv[m.t]--; this.b.set(m.i, { t: m.t, d: m.d }); this.dirty = true; return '';
+      g.inv[m.t]--; this.b.set(m.i, { t: m.t, d: m.d }); this.dirty = true; this.wired = false; return '';
     }
     if (m.a === 'remove' || m.a === 'turn') {
       if (!cell(m.i)) return 'Ungültig'; const b = this.b.get(m.i); if (!b) return 'Hier steht nichts';
-      if (m.a === 'remove') { this.b.delete(m.i); g.inv[b.t] = (g.inv[b.t] | 0) + 1; } else b.d = [0, 1, 2, 3].includes(m.d) ? m.d : (b.d + 1) % 4;
+      if (m.a === 'remove') { this.wired = false; this.b.delete(m.i); g.inv[b.t] = (g.inv[b.t] | 0) + 1; } else b.d = [0, 1, 2, 3].includes(m.d) ? m.d : (b.d + 1) % 4;
       this.dirty = true; return '';
     }
+    if (m.a === 'split') { const b = cell(m.i) && this.b.get(m.i); if (!b || b.t !== 'valve') return 'Hier steht kein Ventil'; b.m = ((b.m | 0) + 1) % SPLITS.length; this.dirty = true; return ''; }
     return 'Ungültig';
   }
   canBuild(t, i, pid) {
     if (this.g.isOffice(i)) return 'Hier steht schon die Ausleerstation'; if (this.b.has(i)) return 'Feld ist belegt'; if (this.wet(i)) return 'Noch unter Wasser';
     if (!(this.me(pid).inv[t] > 0)) return `Nichts mehr im Inventar. Drück E und kauf: ${BUILD[t].name}`;
-    if (t === 'pump' && this.nextWet(i) < 0) return 'Kein Wasser in Reichweite';
+    if ((t === 'pump' || t === 'dive') && this.nextWet(i, { t }) < 0) return 'Kein Wasser in Reichweite'; if (t === 'camel' && !this.nearSink(i)) return 'Kamele brauchen eine Ausleerstation in der Nähe';
     return '';
   }
-  layout() { // alles, was der Client zum Zeichnen der Anlage braucht
+  layout() { // alles, was der Client zum Zeichnen der Anlage braucht: Feld, Sorte, Richtung, Menge, Wert, Zustand, Höchstmenge, Schlauchziel, Füllstand
     const r = v => Math.round(v * 100) / 100;
-    return [...this.b].map(([i, b]) => b.t === 'station' ? [i, b.t, b.d, 0, 0, 'ok', 0] : b.t === 'pipe' ? [i, b.t, b.d, r(b.net.f), r(b.net.v), b.net.over ? 'pipecap' : 'ok', r(PIPE_CAP * this.mult('pipe'))]
+    return [...this.b].map(([i, b]) => b.t === 'station' || b.t === 'pole' ? [i, b.t, b.d, 0, 0, 'ok', 0] : b.t === 'pipe' ? [i, b.t, b.d, r(b.net.f), r(b.net.v), b.net.over ? 'pipecap' : 'ok', r(PIPE_CAP * this.mult('pipe'))]
       : b.t === 'belt' ? [i, b.t, b.d, r(b.load), r(b.v), this.beltNext(i) == null ? 'end' : 'ok', r(BELT_CAP * this.mult('mach'))]
-      : [i, b.t, b.d, r(b.e.q), r(this.outValue(b.e)), b.e.s, r(b.t === 'pump' ? BUILD.pump.rate * this.mult('pump') : b.e.cap), b.to ?? -1]);
+      : SOURCE(b.t) ? [i, b.t, b.d, r(BUILD[b.t].gen ? b.now : b.p), 0, b.s, r(BUILD[b.t].gen ? BUILD[b.t].gen * this.mult('power') : BUILD[b.t].power), -1, BUILD[b.t].store ? r(b.w / BUILD[b.t].store) : 0]
+      : [i, b.t, b.d, r(b.e.q), r(this.outValue(b.e)), b.e.s, r(b.e.full), b.to ?? -1, b.t === 'tower' ? r(b.w / BUILD.tower.hold) : b.t === 'valve' ? b.m | 0 : b.free ? -1 : r(b.pf ?? 1)]);
   }
-  state() { return { crew: this.crew, money: this.money, earned: this.earned, left: this.left, share: this.share, level: this.level, time: this.time, done: this.done, up: this.up, cash: this.flow.cash * this.mult('price'), litres: this.flow.litres, n: Object.fromEntries(Object.keys(BUILD).map(t => [t, this.count(t)])) }; }
-  save(now = Date.now()) { const { crew, money, earned, time, drained, done, up, gear } = this; return { v: 3, crew, last: now, money, earned, time, drained, done, up, gear, b: [...this.b].map(([i, b]) => [i, b.t, b.d]) }; }
+  state() { return { crew: this.crew, money: this.money, earned: this.earned, left: this.left, share: this.share, level: this.level, time: this.time, done: this.done, up: this.up, cash: this.flow.cash * this.mult('price'), litres: this.flow.litres, gen: this.flow.gen, draw: this.flow.draw, need: this.flow.need, salt: this.flow.salt * this.mult('price'), n: Object.fromEntries(Object.keys(BUILD).map(t => [t, this.count(t)])) }; }
+  save(now = Date.now()) { const { crew, all, money, earned, time, drained, done, up, gear } = this; return { v: 4, crew, all, last: now, money, earned, time, drained, done, up, gear, b: [...this.b].map(([i, b]) => { const x = {}; if (b.w > 0) { x.w = b.w; if (b.t === 'tower') x.wv = b.wv; } if (b.m) x.m = b.m; if (b.free) x.free = 1; return Object.keys(x).length ? [i, b.t, b.d, x] : [i, b.t, b.d]; }) }; }
 }

@@ -1,6 +1,7 @@
 import * as T from 'three';
 import { globe as makeGlobe, sizeOf, dirAt, LAND, DEPTH, MAX_CREW } from './globe.js';
-import { STRAWS, MOUTHS, PAILS, GEAR, SKILL, BUILD, UP, ZONES, World, skill, holds, stepCost, total } from './sim.js';
+import { makeWires, walkCamel, powered } from './anlage.js';
+import { breath, port, SPLITS, GRID_R, CAMEL, SOURCE, STRAWS, MOUTHS, PAILS, GEAR, SKILL, BUILD, UP, ZONES, World, skill, holds, stepCost, total } from './sim.js';
 import { startSound, setMute, play, loop, soundState } from './sound.js';
 const $ = id => document.getElementById(id), ONLINE = !!window.ONLINE;
 const mem = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
@@ -27,7 +28,7 @@ function loadGrid(crew) {
   for (let i = 0; i < CELLS; i++) { const f = i / (GRID * GRID) | 0, v = (i / GRID | 0) % GRID, k = f * N * N + v * N + i % GRID; HG[i] = (CH[k] + CH[k + 1] + CH[k + N] + CH[k + N + 1]) / 4; }
   SIZE = Float32Array.from({ length: CELLS }, (_, i) => (dist(i, NB[i * 4]) + dist(i, NB[i * 4 + 1])) / 4); // 1 = Feld von 2 m
 }
-const mine3 = () => { try { const s = JSON.parse(mem.get('ozean-solo-3')); return s?.v === 3 ? s : null; } catch { return null; } };
+const mine3 = () => { try { const s = JSON.parse(mem.get('ozean-solo-3')); return s?.v === 3 || s?.v === 4 ? s : null; } catch { return null; } };
 let crewPick = Math.max(1, Math.min(MAX_CREW, (!ONLINE && mine3()?.crew) || +mem.get('ozean-leute') || (ONLINE ? 2 : 1))); loadGrid(crewPick);
 const wet = i => H[i] < (S ? S.level : 0) - .01, surf = i => Math.max(HG[i], LEVEL);
 function ground(x, y, z) { const [f, a, b] = locate(x, y, z), u = Math.max(0, Math.min(GRID - 1, Math.floor(a))), v = Math.max(0, Math.min(GRID - 1, Math.floor(b))), N = GRID + 1, k = f * N * N + v * N + u, s = Math.max(0, Math.min(1, a - u)), t = Math.max(0, Math.min(1, b - v)); return (CH[k] * (1 - s) + CH[k + 1] * s) * (1 - t) + (CH[k + N] * (1 - s) + CH[k + N + 1] * s) * t; }
@@ -135,7 +136,7 @@ function icons() { try {
 
 const inst = (g, m, n) => { const o = new T.InstancedMesh(g, m, n); o.count = 0; o.castShadow = o.receiveShadow = true; o.frustumCulled = false; o.setColorAt(0, new T.Color()); scene.add(o); return o; };
 const MAXI = 6000, white = mat('#ffffff'), part = (f, n = MAXI) => { detail.hi = !LOW; const m = inst(geoOf(f()), PAINT, n); detail.hi = true; return m; };
-const hubs = part(Mo.hubPart), arms = part(Mo.armPart, MAXI * 3), belts = part(Mo.beltPart), chev = part(() => group(arrow(white, 0))), crates = part(Mo.crate), hoses = inst(new T.CylinderGeometry(.09, .09, 1, 6), mat('#3f7f74'), 2400);
+const hubs = part(Mo.hubPart), arms = part(Mo.armPart, MAXI * 3), belts = part(Mo.beltPart), chev = part(() => group(arrow(white, 0))), crates = part(Mo.crate), posts = part(Mo.postPart, 300), hoses = inst(new T.CylinderGeometry(.09, .09, 1, 6), mat('#3f7f74'), 2400);
 // Maschinen: je Sorte ein Satz Netze für nah und fern, alle Stücke auf einmal gezeichnet. Nur nahe Maschinen bewegen sich und werfen Schatten
 const FLEET = {}, grow = (m, n) => { if (n <= m.instanceMatrix.count) return m; const o = inst(m.geometry, m.material, n * 2); o.castShadow = m.castShadow; scene.remove(m); m.dispose(); return o; };
 function fleet(t) {
@@ -147,8 +148,8 @@ let slow = 0; function pace(dt) { slow = Math.max(0, slow + (dt > .03 ? dt : -dt
 const NEAR = LOW ? 9 : 22;
 function drawMachines() {
   for (const t in FLEET) for (const l of FLEET[t]) for (const e of l) e.m.count = 0; const far = !playing || globe, c = Math.cos(Math.min(1.5, 85 / RAD));
-  for (const m of machines.values()) { const d = m.up.dot(P.n); if (!far && d < c) { m.warn.visible = false; continue; } const near = !far && Math.acos(Math.min(1, d)) * RAD < NEAR, s = m.s * SIZE[m.i]; D.matrix.copy(m.m); D.matrix.scale(bx.set(s, s, s)); m.warn.visible = m.bad;
-    for (const e of fleet(m.t)[near ? 0 : 1]) { e.m = grow(e.m, e.m.count + 1); if (e.k) { MOVE[m.t][e.k](e.o, near ? m.run : 0); e.o.updateMatrix(); } e.m.setMatrixAt(e.m.count, X4.multiplyMatrices(D.matrix, e.o.matrix)); e.m.setColorAt(e.m.count++, K.set('#ffffff')); } }
+  for (const m of machines.values()) { if (m.t === 'camel') walkCamel(m, camelT, up, dist, ground, RAD, LEVEL, S.up); const d = m.up.dot(P.n); if (!far && d < c) { m.warn.visible = false; continue; } const near = !far && Math.acos(Math.min(1, d)) * RAD < NEAR, s = m.s * SIZE[m.i]; D.matrix.copy(m.m); D.matrix.scale(bx.set(s, s, s)); m.warn.visible = m.bad;
+    for (const e of fleet(m.t)[near ? 0 : 1]) { e.m = grow(e.m, e.m.count + 1); if (e.k) { MOVE[m.t][e.k](e.o, near || m.t === 'camel' ? m.run : 0, m.b); e.o.updateMatrix(); } e.m.setMatrixAt(e.m.count, X4.multiplyMatrices(D.matrix, e.o.matrix)); e.m.setColorAt(e.m.count++, K.set('#ffffff')); } }
   for (const t in FLEET) for (const l of FLEET[t]) flushI(...l.map(e => e.m).filter(m => m.count));
 }
 const warnT = label('!', null, '#ff5a4e', 128, 128, 120), machines = new Map(), D = new T.Object3D(), K = new T.Color(), X4 = new T.Matrix4();
@@ -156,12 +157,12 @@ const setM = (m, b, x, y, z, rx, sx, sy, sz, c) => { if (m.count >= m.instanceMa
 const flushI = (...l) => { for (const m of l) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; } };
 const Y = V(0, 1, 0), tube = (m, a, b, c, r = 1) => { if (m.count >= m.instanceMatrix.count) return; const d = b.clone().sub(a), l = d.length(); D.position.copy(a).addScaledVector(d, .5); D.quaternion.setFromUnitVectors(Y, d.divideScalar(l || 1)); D.scale.set(r, l + .05, r); D.updateMatrix(); m.setMatrixAt(m.count, D.matrix); m.setColorAt(m.count++, K.set(c)); };
 const isSink = i => isOffice(i) || layout.get(i)?.t === 'station';
-const joins = (i, s) => { const j = NB[i * 4 + s], k = BACK[i * 4 + s]; if (isSink(j)) return true; const b = layout.get(j); if (!b || b.t === 'belt') return false; if (b.t === 'pipe' || b.t === 'pump') return true; return k === (b.d + 2) % 4 || (b.t !== 'bottle' && k === b.d); };
+const joins = (i, s) => { const j = NB[i * 4 + s], k = BACK[i * 4 + s]; if (isSink(j)) return true; const b = layout.get(j); if (!b || b.t === 'belt') return false; return !!port(b, k); };
 const spot = (i, h) => up(i).multiplyScalar(RAD + h);
-let beltRun = [];
+let beltRun = [], camelT = 0; const wires = makeWires(inst, tube), CALM = ['ok', 'full', 'slow', 'weak', 'fill', 'flow', 'load', 'give', 'night', 'alone'];
 function drawLayout(l) {
-  layout = new Map(l.map(([i, t, d, q, v, s, cap, to = -1]) => [i, { i, t, d, q, v, s, cap, to }]));
-  const all = [hubs, arms, belts, chev]; for (const m of all) m.count = 0; beltRun = [];
+  layout = new Map(l.map(([i, t, d, q, v, s, cap, to = -1, f = 1]) => [i, { i, t, d, q, v, s, cap, to, f, pow: powered({ t }, BUILD[t]) }]));
+  const all = [hubs, arms, belts, chev, posts]; for (const m of all) m.count = 0; beltRun = [];
   for (const [i, e] of deco) { const gone = layout.has(i); if (gone !== e.gone) { e.gone = gone; decoAt = ''; } }
   for (const [i, m] of machines) { const b = layout.get(i); if (!b || b.t !== m.t) { scene.remove(m.warn); m.warn.material.dispose(); machines.delete(i); } }
   for (const b of layout.values()) {
@@ -175,19 +176,19 @@ function drawLayout(l) {
     } else {
       let m = machines.get(i);
       if (!m) { m = { t: b.t, i, m: new T.Matrix4(), up: up(i), run: i * 1.7 % 60, warn: new T.Sprite(new T.SpriteMaterial({ map: warnT })), s: .1 }; scene.add(m.warn); machines.set(i, m); }
-      basis(i, b.d, HG[i], m.m); m.b = b; m.bad = !['ok', 'full', 'slow'].includes(b.s);
+      if (b.t === 'camel') setM(posts, basis(i, b.d), 0, 0, 0, 0, 1, 1, 1, '#ffffff'); if (b.t !== 'camel' || b.to < 0) { basis(i, b.d, HG[i], m.m); up(i, m.up); } m.b = b; m.bad = !CALM.includes(b.s);
     }
   }
-  flushI(...all);
+  flushI(...all); wires({ dist }, layout, (i, h) => spot(i, HG[i] + h), ground, GRID);
 }
 // Saugschläuche: von jeder Pumpe zu dem nassen Feld, aus dem sie gerade saugt
 let hoseAt = 0;
 function drawHoses(now) {
   if (now - hoseAt < 400) return; hoseAt = now; hoses.count = 0;
-  for (const m of machines.values()) if (m.t === 'pump' && m.b.to >= 0 && m.b.s !== 'dry') { const a = up(m.i), b = up(m.b.to), n = 12; let p = spot(m.i, HG[m.i] + .5); for (let k = 1; k <= n; k++) { const v = a.clone().lerp(b, k / n).normalize(), q = v.multiplyScalar(RAD + (k === n ? LEVEL - .2 : Math.max(ground(v.x, v.y, v.z), LEVEL) + .12)); tube(hoses, p, q, '#ffffff'); p = q; } }
+  for (const m of machines.values()) if ((m.t === 'pump' || m.t === 'dive') && m.b.to >= 0 && m.b.s !== 'dry') { const a = up(m.i), b = up(m.b.to), n = 12; let p = spot(m.i, HG[m.i] + .5); for (let k = 1; k <= n; k++) { const v = a.clone().lerp(b, k / n).normalize(), q = v.multiplyScalar(RAD + (k === n ? LEVEL - .2 : Math.max(ground(v.x, v.y, v.z), LEVEL) + .12)); tube(hoses, p, q, '#ffffff'); p = q; } }
   flushI(hoses);
 }
-const STATE = { ok: 'Läuft', full: 'Voll ausgelastet', slow: 'Läuft gebremst, dahinter ist zu wenig Platz', dry: 'Trocken. Setz sie näher ans Wasser oder kauf längere Schläuche', nopipe: 'Kein Abfluss. Leg ein Rohr zur Ausleerstation', blocked: 'Staut sich. Das Wasser kommt nirgends an', pipecap: 'Rohrnetz ist voll. Bau ein zweites Netz oder dickere Rohre', nobelt: 'Kein Band bis zur Ausleerstation', noinput: 'Es kommt kein Wasser an', dirty: 'Hier fehlt die Stufe davor', end: 'Endet im Nichts. Muss bis zur Ausleerstation führen' };
+const STATE = { ok: 'Läuft', full: 'Voll ausgelastet', slow: 'Läuft gebremst, dahinter ist zu wenig Platz', dry: 'Trocken. Setz sie näher ans Wasser oder kauf längere Schläuche', nopipe: 'Kein Abfluss. Leg ein Rohr zur Ausleerstation', blocked: 'Staut sich. Das Wasser kommt nirgends an', pipecap: 'Rohrnetz ist voll. Bau ein zweites Netz oder dickere Rohre', nobelt: 'Kein Band bis zur Ausleerstation', noinput: 'Es kommt kein Wasser an', dirty: 'Hier fehlt die Stufe davor', nopower: 'Kein Strom. Stell einen Strommast in die Nähe und verbinde ihn mit einer Stromquelle', weak: 'Zu wenig Strom, läuft langsamer', nostation: 'Keine Ausleerstation in der Nähe', fill: 'Füllt sich', flow: 'Läuft leer', load: 'Lädt', give: 'Gibt Strom ab', night: 'Hier ist gerade Nacht', alone: 'Noch nichts angeschlossen', end: 'Endet im Nichts. Muss bis zur Ausleerstation führen' };
 
 // ---------- Mitspieler
 const avatars = new Map();
@@ -256,30 +257,32 @@ setInterval(saveSolo, 5000); addEventListener('pagehide', saveSolo);
 let mute = mem.get('ozean-stumm') === '1', placedAt = 0;setMute(mute);
 function ambience() { // Meer und Pumpen: je näher, desto lauter
   const on = playing && S, sea = !on || S.level <= -DEPTH ? 0 : globe ? .4 : Math.max(.25, 1 - Math.max(0, eye - LEVEL) / 14); let d = 1e9;
-  if (on && !globe) for (const b of layout.values()) if (b.t === 'pump' && b.q > 0) d = Math.min(d, dist(P.c, b.i));
+  if (on && !globe) for (const b of layout.values()) if ((b.t === 'pump' || b.t === 'dive') && b.q > 0) d = Math.min(d, dist(P.c, b.i));
   loop('sea', sea); loop('pump', Math.max(0, 1 - d / 16) ** 2);
 }
 
 
 // ---------- Oberfläche
-const SLOTS = ['straw', 'pail', 'pipe', 'pump', 'station', 'filter', 'desal', 'fizz', 'lemo', 'bottle', 'belt', 'hammer'], KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', 'B', 'X'], NAMES = { straw: 'Strohhalm', pail: 'Eimer', hammer: 'Abbauen' }; let slot = 0, rot = 0; const cells = [];
-SLOTS.forEach((k, i) => { const d = el('div', 'slot'), im = el('img'); im.alt = ''; d.append(el('i', '', KEYS[i]), im, el('b'), el('span'), el('u')); d.onclick = () => pickSlot(i); $('bar').append(d); cells.push(d); });
+const SLOTS = ['straw', 'pail', ...Object.keys(BUILD), 'hammer'], NAMES = { straw: 'Strohhalm', pail: 'Eimer', hammer: 'Abbauen' }, NO_TURN = ['pipe', 'pump', 'dive', 'station', 'camel', 'wind', 'pole', 'battery', 'electro']; let slot = 0, rot = 0; const cells = [];
+const bar = () => SLOTS.map((k, i) => i).filter(i => i === 0 || i === slot || has(SLOTS[i])); // nur was man dabei hat, Tasten 1 bis 0 der Reihe nach
+SLOTS.forEach((k, i) => { const d = el('div', 'slot'), im = el('img'); im.alt = ''; d.append(el('i'), im, el('b'), el('span'), el('u')); d.onclick = () => pickSlot(i); $('bar').append(d); cells.push(d); });
 const partCost = k => Math.round(BUILD[k].cost * BUILD[k].grow ** (BUILD[k].grow > 1 ? S.n[k] : 0));
 function toast(t, bad, ms = 2600) { const same = [...$('toast').children].find(e => e.textContent === t); if (same) return; const d = el('div', bad ? 'bad' : '', t); $('toast').append(d); while ($('toast').children.length > 4) $('toast').firstChild.remove(); setTimeout(() => d.remove(), ms); }
 const text = (e, t) => { if (e.textContent !== t) e.textContent = t; }, has = k => k === 'hammer' ? layout.size > 0 : k === 'straw' || (k === 'pail' ? G.pail > 0 : G.inv[k] > 0);
 const open = at => S.share * 100 >= at, pctText = v => v.toLocaleString('de-DE', { minimumFractionDigits: v < 10 ? 2 : 1, maximumFractionDigits: v < 10 ? 2 : 1 });
 for (const [at, n] of ZONES) if (at) { const i = el('i'); i.style.top = at + '%'; i.title = n; $('marks').append(i); }
 function hud() {
-  if (!S) return; text($('money'), euro(S.money)); text($('income'), `${fmt(S.cash, 1)} € pro Sekunde von allein`);
+  if (!S) return; text($('money'), euro(S.money)); text($('income'), `${fmt(S.cash, 1)} € pro Sekunde von allein`); const P2 = S.gen > 0 || S.need > 0; $('power').hidden = !P2; if (P2) { text($('power'), `Strom: ${fmt(S.gen, 1)} kW da, ${fmt(S.need, 1)} gebraucht`); $('power').classList.toggle('low', S.need > S.draw * 1.03); }
   const pct = S.share * 100; $('seafill').style.height = 100 - pct + '%'; text($('seapct'), pctText(pct) + ' % leer'); text($('level'), `noch ${fmt(S.left)} L`);
   const next = [...Object.values(BUILD), ...Object.values(UP)].filter(b => !open(b.at)).sort((a, b) => a.at - b.at)[0]; text($('next'), next ? `Bei ${next.at} %: ${next.name}` : '');
   text($('crew'), ONLINE ? `${peers.length} da: ${peers.map(p => p[1]).join(', ')}` : '');
   const cap = holds(G), full = Math.min(1, G.m / cap); $('face').style.setProperty('--f', full); $('mouth').classList.toggle('full', full > .995); text($('mouthtext'), full > .995 ? 'Mund voll!' : `${fmt(G.m, 1)} von ${fmt(cap, 1)} L`);
-  SLOTS.forEach((k, i) => { const d = cells[i], own = has(k), t = k === 'straw' ? k + G.straw : k === 'pail' ? k + G.pail : k, im = d.children[1]; d.hidden = !own && (k === 'hammer' || !!BUILD[k] && !open(BUILD[k].at)); d.className = 'slot' + (i === slot ? ' on' : '') + (own ? '' : ' none'); const src = own && ICON[t] || ''; if (im.dataset.s !== src) { im.dataset.s = src; if (src) im.src = src; else im.removeAttribute('src'); } im.hidden = !src; text(d.children[2], own ? NAMES[k] || BUILD[k].name : ''); text(d.children[3], own && BUILD[k] ? '' + G.inv[k] : ''); d.children[4].style.height = k === 'pail' && own ? G.p / PAILS[G.pail].v * 100 + '%' : 0; });
-  text($('tact'), slot === 0 ? 'Trinken' : slot === 1 ? 'Schöpfen' : SLOTS[slot] === 'hammer' ? 'Abbauen' : 'Bauen'); $('tturn').hidden = !turnable();
+  const shown = bar(); $('bar').classList.toggle('many', shown.length > 9); SLOTS.forEach((k, i) => { const d = cells[i], own = has(k), t = k === 'straw' ? k + G.straw : k === 'pail' ? k + G.pail : k, im = d.children[1]; const n = shown.indexOf(i); d.hidden = n < 0; text(d.children[0], k === 'hammer' ? 'X' : n >= 0 && n < 10 ? '' + (n + 1) % 10 : ''); d.className = 'slot' + (i === slot ? ' on' : '') + (own ? '' : ' none'); const src = own && ICON[t] || ''; if (im.dataset.s !== src) { im.dataset.s = src; if (src) im.src = src; else im.removeAttribute('src'); } im.hidden = !src; text(d.children[2], own ? NAMES[k] || BUILD[k].name : ''); text(d.children[3], own && BUILD[k] ? '' + G.inv[k] : ''); d.children[4].style.height = k === 'pail' && own ? G.p / PAILS[G.pail].v * 100 + '%' : 0; });
+  const air = breath(G), low = P.air / air; $('air').hidden = !(low < .995); $('airfill').style.width = low * 100 + '%'; $('air').classList.toggle('low', low < .3); text($('airtext'), `Luft ${Math.ceil(P.air || 0)} s`); $('tdive').hidden = !P.swim; $('tjump').classList.toggle('up', !!P.dive);
+  text($('tact'), slot === 0 ? 'Trinken' : slot === 1 ? 'Schöpfen' : SLOTS[slot] === 'hammer' ? 'Abbauen' : 'Bauen'); $('tturn').hidden = !turnable(); $('tset').hidden = !(aim.cell >= 0 && layout.get(aim.cell)?.t === 'valve');
   holdTool(SLOTS[slot]); if (!$('shop').hidden) shop();
 }
-const turnable = () => { const t = SLOTS[slot], b = aim.cell >= 0 && layout.get(aim.cell); return b ? !['pipe', 'pump', 'station'].includes(b.t) : !!BUILD[t] && G.inv[t] > 0 && !['pipe', 'pump', 'station'].includes(t); };
+const turnable = () => { const t = SLOTS[slot], b = aim.cell >= 0 && layout.get(aim.cell); return b ? !NO_TURN.includes(b.t) : !!BUILD[t] && G.inv[t] > 0 && !NO_TURN.includes(t); };
 // ---------- Laden: ein Regal für alles
 const rows = {}, ROW = (k, act) => { if (rows[k]) return rows[k]; const d = el('div', 'buy'), im = el('img'), t = el('div'), n = el('b'), i = el('p'), w = el('small'), b = el('button'); im.alt = ''; b.onclick = act; t.append(n, i, w); d.append(im, t, b); $('shelf').append(d); return rows[k] = { n, i, w, b, d, im }; };
 function offer(k, act, o) { const r = ROW(k, act), src = ICON[o.pic] || '', dis = o.lock || o.cost === Infinity || S.money < o.cost; if (r.im.dataset.s !== src) { r.im.dataset.s = src; if (src) r.im.src = src; } r.im.hidden = !src; text(r.n, o.name); text(r.i, o.info); text(r.w, o.who); text(r.b, o.lock ? `ab ${o.at} %` : o.cost === Infinity ? 'Fertig' : euro(o.cost)); if (r.b.disabled !== dis) r.b.disabled = dis; r.d.classList.toggle('locked', !!o.lock); r.d.hidden = !!o.hide; return r; }
@@ -287,8 +290,8 @@ function shop() {
   text($('shopmoney'), euro(S.money)); const YOU = 'Nur für dich', ALL = 'Für alle', pct = v => Math.round(v * 100) + ' %';
   const lock = [...Object.values(BUILD), ...Object.values(UP)].filter(b => !open(b.at)).sort((a, b) => a.at - b.at).slice(0, 3);
   for (const [k, info] of [['mouth', t => `${fmt(t.v)} statt ${fmt(MOUTHS[G.mouth].v, 1)} Liter Grundgröße`], ['straw', t => `${fmt(t.v, 1)} statt ${fmt(STRAWS[G.straw].v, 1)} Liter pro Sekunde Grundtempo`], ['pail', t => `Trägt ${fmt(t.v)} Liter zusätzlich zum Mund`]]) { const t = GEAR[k][G[k] + 1]; offer(k, () => send({ a: 'gear', id: k }), { pic: k === 'mouth' ? '' : k + Math.min(G[k] + 1, GEAR[k].length - 1), name: (t || GEAR[k][G[k]]).name, info: t ? info(t) : 'Größer geht es nicht', who: YOU, cost: t ? t.cost : Infinity }); }
-  for (const k in SKILL) { const n = G.sk[k] | 0, now = k === 'size' ? `Jetzt ${fmt(holds(G), 1)} Liter` : k === 'suck' ? `Jetzt ${fmt(STRAWS[G.straw].v * skill(G, 'suck'), 1)} Liter pro Sekunde` : k === 'speed' ? `Jetzt ${pct(skill(G, 'speed'))}` : `Jetzt bremst er noch ${pct(skill(G, 'carry'))}`; offer('sk' + k, () => send({ a: 'skill', id: k }), { name: `${SKILL[k].name}, Stufe ${n}`, info: `${SKILL[k].info}. ${now}`, who: YOU, cost: stepCost(SKILL[k], n), hide: k === 'carry' && !G.pail }); }
-  for (const k of ['price', 'pump', 'hose', 'pipe', 'mach']) { const u = UP[k], l = !open(u.at); offer('up' + k, () => send({ a: 'up', id: k }), { name: `${u.name}, Stufe ${S.up[k]}`, info: u.info, who: ALL, cost: stepCost(u, S.up[k]), lock: l, at: u.at, hide: l && !lock.includes(u) }); }
+  for (const k in SKILL) { const n = G.sk[k] | 0, now = k === 'size' ? `Jetzt ${fmt(holds(G), 1)} Liter` : k === 'suck' ? `Jetzt ${fmt(STRAWS[G.straw].v * skill(G, 'suck'), 1)} Liter pro Sekunde` : k === 'speed' ? `Jetzt ${pct(skill(G, 'speed'))}` : k === 'air' ? `Jetzt ${fmt(breath(G), 1)} Sekunden` : `Jetzt bremst er noch ${pct(skill(G, 'carry'))}`; offer('sk' + k, () => send({ a: 'skill', id: k }), { name: `${SKILL[k].name}, Stufe ${n}`, info: `${SKILL[k].info}. ${now}`, who: YOU, cost: stepCost(SKILL[k], n), hide: k === 'carry' && !G.pail }); }
+  for (const k of ['price', 'camel', 'hump', 'power', 'pump', 'hose', 'pipe', 'mach']) { const u = UP[k], l = !open(u.at); offer('up' + k, () => send({ a: 'up', id: k }), { name: `${u.name}, Stufe ${S.up[k]}`, info: u.info, who: ALL, cost: stepCost(u, S.up[k]), lock: l, at: u.at, hide: l && !lock.includes(u) }); }
   for (const k in BUILD) { const b = BUILD[k], l = !open(b.at), r = offer(k, () => send({ a: 'part', t: k }), { pic: k, name: `${b.pack > 1 ? b.pack + ' × ' : ''}${b.name}`, info: b.info, who: 'Bauteil fürs Inventar', cost: partCost(k) * b.pack, lock: l, at: b.at, hide: l && !lock.includes(b) }); if (!r.back) { r.back = el('button', 'back', ''); r.back.onclick = () => send({ a: 'sell', t: k }); r.d.append(r.back); } r.back.hidden = !(G.inv[k] > 0); text(r.back, `${G.inv[k]} dabei, zurückgeben`); }
 }
 function openShop(on) { $('shop').hidden = !on; if (on) { shop(); document.exitPointerLock?.(); } else lock(); }
@@ -305,12 +308,13 @@ function fallback() { if (freeLook) return; freeLook = true; $('resume').hidden 
 document.addEventListener('pointerlockchange', () => { locked = document.pointerLockElement === $('view'); down = false; $('resume').hidden = locked || touch || freeLook || !playing || !$('shop').hidden || !$('end').hidden; });
 document.addEventListener('pointerlockerror', fallback);
 $('resume').onclick = lock;
-const spin = () => { const b = aim.cell >= 0 && layout.get(aim.cell); if (b && !['pipe', 'pump', 'station'].includes(b.t)) send({ a: 'turn', i: aim.cell }); else rot = (rot + 1) % 4; };
+const split = () => { const b = aim.cell >= 0 && layout.get(aim.cell); if (b?.t === 'valve') send({ a: 'split', i: aim.cell }); };
+const spin = () => { const b = aim.cell >= 0 && layout.get(aim.cell); if (b && !NO_TURN.includes(b.t)) send({ a: 'turn', i: aim.cell }); else rot = (rot + 1) % 4; };
 const turn = a => P.f.applyAxisAngle(P.n, a);
 addEventListener('mousemove', e => { if (!playing || !(locked || (freeLook && dragR))) return; const mx = Math.max(-150, Math.min(150, e.movementX)), my = Math.max(-150, Math.min(150, e.movementY)); if (globe) { const r = V(1, 0, 0).applyQuaternion(cam.quaternion), u = V(0, 1, 0).applyQuaternion(cam.quaternion); GV.applyAxisAngle(u, -mx * .004).applyAxisAngle(r, -my * .004); return; } turn(-mx * .0023); P.pitch = Math.max(-1.5, Math.min(1.5, P.pitch - my * .0023)); });
 $('view').addEventListener('mousedown', e => { if (!playing || touch) return; if (e.button === 2) { dragR = true; return; } if (e.button) return; if (!locked && !freeLook) { lock(); return; } down = true; ray = null; lastCell = null; });
 addEventListener('mouseup', e => { if (e.button === 2) dragR = false; else { down = false; lastCell = null; } }); addEventListener('contextmenu', e => playing && e.preventDefault());
-addEventListener('wheel', e => { if (!playing || !$('shop').hidden) return; for (let k = 1; k <= 12; k++) { const s = (slot + Math.sign(e.deltaY) * k + 24) % 12; if (has(SLOTS[s])) { pickSlot(s); break; } } }, { passive: true });
+addEventListener('wheel', e => { if (!playing || !$('shop').hidden) return; for (let k = 1; k <= SLOTS.length; k++) { const s = (slot + Math.sign(e.deltaY) * k + 2 * SLOTS.length) % SLOTS.length; if (has(SLOTS[s])) { pickSlot(s); break; } } }, { passive: true });
 function pickSlot(i) { slot = i; down = false; hud(); }
 let shore = START; function findShore() { let b = 1e9; for (let i = 0; i < CELLS; i++) if (H[i] < -.1) { const d = dist(i, OFFICE) + dist(i, START) * .5; if (d < b) { b = d; shore = i; } } }
 const home = () => { // neben der Ausleerstation, Blick auf Station und Wasser zugleich
@@ -318,7 +322,7 @@ const home = () => { // neben der Ausleerstation, Blick auf Station und Wasser z
 const setGlobe = on => { globe = on; if (on) GV.copy(P.n); down = false; $('hud').classList.toggle('far', on); text($('tglobe'), on ? 'Zurück' : 'Kugel'); };
 addEventListener('keydown', e => {
   if (!playing || e.target.tagName === 'INPUT') return; if (['Space', 'Tab'].includes(e.code) || e.code.startsWith('Arrow')) e.preventDefault(); if (e.repeat) return; key[e.code] = true;
-  if (/^Digit\d$/.test(e.code)) pickSlot((+e.code[5] + 9) % 10); if (e.code === 'KeyB') pickSlot(10); if (e.code === 'KeyX') pickSlot(11);
+  if (/^Digit\d$/.test(e.code)) { const i = bar().filter(i => SLOTS[i] !== 'hammer')[(+e.code[5] + 9) % 10]; if (i != null) pickSlot(i); } if (e.code === 'KeyX' && layout.size) pickSlot(SLOTS.length - 1); if (e.code === 'KeyF') split();
   if (e.code === 'KeyE') { setGlobe(false); openShop($('shop').hidden); } if (e.code === 'KeyH') home(); if (e.code === 'KeyG' || e.code === 'Tab') setGlobe(!globe);
   if (e.code === 'KeyM') { sound(); toast(mute ? 'Ton aus' : 'Ton an'); }
   if (e.code === 'KeyR') spin();
@@ -352,8 +356,8 @@ pad.addEventListener('pointerup', lift); pad.addEventListener('pointercancel', l
 { // der große Knopf: halten zum Benutzen, dabei ziehen zum Umsehen
   const b = $('tact'); let x = 0, y = 0; b.addEventListener('pointerdown', e => { e.preventDefault(); b.setPointerCapture(e.pointerId); x = e.clientX; y = e.clientY; press(null); });
   b.addEventListener('pointermove', e => { if (!b.hasPointerCapture(e.pointerId)) return; swipe(e.clientX - x, e.clientY - y); x = e.clientX; y = e.clientY; }); for (const t of ['pointerup', 'pointercancel']) b.addEventListener(t, release);
-  const j = $('tjump'); j.addEventListener('pointerdown', e => { e.preventDefault(); key.Space = true; }); for (const t of ['pointerup', 'pointercancel', 'pointerleave']) j.addEventListener(t, () => { key.Space = false; });
-  $('tshop').onclick = () => { setGlobe(false); openShop($('shop').hidden); }; $('tglobe').onclick = () => setGlobe(!globe); $('tturn').onclick = () => spin();
+  for (const [id, k] of [['tjump', 'Space'], ['tdive', 'KeyC']]) { const j = $(id); j.addEventListener('pointerdown', e => { e.preventDefault(); key[k] = true; }); for (const t of ['pointerup', 'pointercancel', 'pointerleave']) j.addEventListener(t, () => { key[k] = false; }); }
+  $('tshop').onclick = () => { setGlobe(false); openShop($('shop').hidden); }; $('tglobe').onclick = () => setGlobe(!globe); $('tturn').onclick = () => spin(); $('tset').onclick = () => split();
 }
 setTouch(touch); for (const t of ['gesturestart', 'dblclick']) addEventListener(t, e => e.preventDefault());
 
@@ -376,11 +380,11 @@ window.claude?.hot?.snapshot?.(() => { saveSolo(); return {}; });
 
 // ---------- Zielen und Bauen
 const aim = { cell: -1, water: -1, at: V() }, dir = V();
-const ghost = group(box(1.96, .08, 1.96, new T.MeshBasicMaterial({ transparent: true, opacity: .6 }), 0, .06), arrow(M.coral, .5)); ghost.children[0].castShadow = false; ghost.visible = false; scene.add(ghost);
+const ghost = group(box(1.96, .08, 1.96, new T.MeshBasicMaterial({ transparent: true, opacity: .6 }), 0, .06), arrow(M.coral, .5)); ghost.children[0].castShadow = false; ghost.visible = false; scene.add(ghost); const halo = new T.Mesh(new T.TorusGeometry(1, .012, 4, 64), new T.MeshBasicMaterial({ color: '#ffd84d' })); halo.rotation.x = Math.PI / 2; ghost.add(halo);
 function look() {
   if (ray) dir.set(ray.x, ray.y, .5).unproject(cam).sub(cam.position).normalize(); else cam.getWorldDirection(dir); aim.cell = aim.water = -1; const v = V();
   for (let t = .3; t < 15; t += .07) {
-    v.copy(cam.position).addScaledVector(dir, t); const r = v.length() - RAD, c = cellAt(v.x, v.y, v.z), b = layout.get(c), h = ground(v.x, v.y, v.z) + (isOffice(c) ? 4 : b ? b.t === 'pipe' || b.t === 'belt' ? .6 : 2 : 0);
+    v.copy(cam.position).addScaledVector(dir, t); const r = v.length() - RAD, c = cellAt(v.x, v.y, v.z), b = layout.get(c), h = ground(v.x, v.y, v.z) + (isOffice(c) ? 4 : b ? b.t === 'pipe' || b.t === 'belt' ? .6 : b.t === 'camel' ? 1 : 2 : 0);
     if (aim.water < 0 && r < LEVEL && wet(c)) { aim.water = c; aim.at.copy(v); if (slot < 2) return; }
     if (r < h) { if (!isOffice(c)) aim.cell = c; return; }
   }
@@ -390,7 +394,7 @@ let use = 0, target = -1;
 function interact() {
   const t = SLOTS[slot], i = aim.cell, b = i >= 0 ? layout.get(i) : null; use = 0; target = -1;
   ghost.visible = !!(i >= 0 && BUILD[t] && G.inv[t] > 0 && !b);
-  if (ghost.visible) { place(ghost, i, facing(i), surf(i)); ghost.scale.setScalar(SIZE[i]); ghost.children[0].material.color.set(wet(i) ? '#ff3b2e' : '#35e07a'); ghost.children[1].visible = !['pipe', 'pump', 'station'].includes(t); }
+  if (ghost.visible) { place(ghost, i, facing(i), surf(i)); ghost.scale.setScalar(SIZE[i]); ghost.children[0].material.color.set(wet(i) ? '#ff3b2e' : '#35e07a'); ghost.children[1].visible = !NO_TURN.includes(t); const hr = t === 'pole' ? GRID_R.pole : SOURCE(t) ? GRID_R.near : 0; halo.visible = hr > 0; if (hr) { halo.scale.setScalar(hr / SIZE[i]); halo.position.y = .5; } }
   if (down && $('shop').hidden) {
     if (slot < 2) {
       if (aim.water < 0 || dist(P.c, aim.water) > 8.5) for (let m = 1; m < 8; m += .5) { const v = P.n.clone().addScaledVector(P.f, m / RAD).normalize(), c = cellAt(v.x, v.y, v.z); if (wet(c)) { aim.water = c; aim.at.copy(v).multiplyScalar(RAD + surf(c)); break; } } // Blick geht zu weit: nächstes Wasser davor
@@ -406,7 +410,11 @@ function interact() {
     }
   }
   const inf = $('info');
-  if (b) { const k = [b.i, b.t, b.s, b.q, b.v].join(); inf.hidden = false; if (inf.dataset.k !== k) { inf.dataset.k = k; const bad = !['ok', 'full'].includes(b.s); inf.replaceChildren(el('b', '', BUILD[b.t].name)); if (b.t === 'station') inf.append(el('div', '', 'Hier kannst du Mund und Eimer leeren')); else { inf.append(el('div', '', `${fmt(b.q, 1)} von ${fmt(b.cap, 1)} Liter pro Sekunde`)); if (b.q > .001) inf.append(el('div', '', `Wert: ${b.v.toFixed(2).replace('.', ',')} € pro Liter`)); inf.append(el('div', bad ? 'bad' : '', STATE[b.s])); } } } else inf.hidden = true; if (!$('shop').hidden) inf.hidden = true;
+  if (b) { const k = [b.i, b.t, b.s, b.q, b.v, b.f].join(); inf.hidden = false; if (inf.dataset.k !== k) { inf.dataset.k = k; const bad = !CALM.includes(b.s) || b.s === 'weak' || b.s === 'slow'; inf.replaceChildren(el('b', '', BUILD[b.t].name)); const say = (t, c = '') => inf.append(el('div', c, t)), B = BUILD[b.t];
+    if (b.t === 'station') say('Hier kannst du Mund und Eimer leeren'); else if (b.t === 'pole') say('Versorgt alles im Umkreis von 9 m'); else {
+      if (B.gen) say(`${fmt(b.q, 1)} von ${fmt(b.cap, 1)} Kilowatt`); else if (B.store) say(`${Math.round(b.f * 100)} % geladen${Math.abs(b.q) > .05 ? `, ${fmt(Math.abs(b.q), 1)} kW` : ''}`); else say(`${fmt(b.q, 1)} von ${fmt(b.cap, 1)} Liter pro Sekunde`);
+      if (b.t === 'tower') say(`${fmt(b.f * B.hold)} von ${fmt(B.hold)} Liter drin`); if (b.t === 'valve') say(`Geradeaus / rechts / links: ${SPLITS[b.f][0]}. ${touch ? 'Mit Einstellen ändern' : 'Mit F ändern'}`); if (b.q > .001 && b.v > 0 && !SOURCE(b.t)) say(`Wert: ${b.v.toFixed(2).replace('.', ',')} € pro Liter`); if (B.salt && b.q > .001 && b.s !== 'dirty') say(`Dazu Salz für ${fmt(b.q * B.salt * (1 + .05 * S.up.price), 2)} € pro Sekunde`); if (B.kw) say(b.f < 0 ? 'Läuft ohne Strom weiter, stand schon in Version 3' : `Braucht bis zu ${fmt(B.kw, 1)} kW Strom`);
+      say(STATE[b.s], bad ? 'bad' : ''); } } } else inf.hidden = true; if (!$('shop').hidden) inf.hidden = true;
 }
 function compass() { // Weg zur nächsten Ausleerstation
   let best = OFFICE, bd = dist(P.c, OFFICE); for (const b of layout.values()) if (b.t === 'station') { const d = dist(P.c, b.i); if (d < bd) { bd = d; best = b.i; } }
@@ -414,17 +422,21 @@ function compass() { // Weg zur nächsten Ausleerstation
 }
 
 // ---------- Laufen, Schwimmen, Springen
-const solid = c => { if (isOffice(c)) return 99; const b = layout.get(c); return HG[c] + (b && b.t !== 'pipe' && b.t !== 'belt' && c !== P.c ? 2 : 0); };
+const solid = c => { if (isOffice(c)) return 99; const b = layout.get(c); return HG[c] + (b && b.t !== 'pipe' && b.t !== 'belt' && b.t !== 'camel' && c !== P.c ? 2 : 0); };
 function move(dt) {
   const f = (key.KeyW ? 1 : 0) - (key.KeyS ? 1 : 0) + stick.f, s = (key.KeyD ? 1 : 0) - (key.KeyA ? 1 : 0) + stick.s, l = Math.max(1, Math.hypot(f, s)), fast = skill(G, 'speed') / (1 + .25 * (G.pail ? G.p / PAILS[G.pail].v : 0) * skill(G, 'carry'));
   turn(((key.ArrowLeft ? 1 : 0) - (key.ArrowRight ? 1 : 0)) * dt * 2); P.pitch = Math.max(-1.5, Math.min(1.5, P.pitch + ((key.ArrowUp ? 1 : 0) - (key.ArrowDown ? 1 : 0)) * dt * 1.5));
-  const sp = (P.swim ? 5 : key.ShiftLeft || stick.run ? 12 : 7.5) * fast * dt / l / (RAD + P.alt), right = V().crossVectors(P.f, P.n), step = P.swim ? 2.3 : 1.15, rr = .35 / RAD;
+  const sink = P.swim && (key.KeyC || key.ShiftLeft), sp = (P.swim ? 5.5 * (P.dive ? Math.max(.25, Math.cos(P.pitch)) : 1) : key.ShiftLeft || stick.run ? 12 : 7.5) * fast * dt / l / (RAD + P.alt), right = V().crossVectors(P.f, P.n), step = P.swim ? 2.3 : 1.15, rr = .35 / RAD;
   const free = n => [[1, 1], [1, -1], [-1, 1], [-1, -1]].every(([a, b]) => { const v = n.clone().addScaledVector(P.f, a * rr).addScaledVector(right, b * rr); return solid(cellAt(v.x, v.y, v.z)) <= P.alt + step; });
   if (f || s) { const stuck = !free(P.n); for (const [a, b] of [[f, s], [f, 0], [0, s]]) { if (!a && !b) continue; const n = P.n.clone().addScaledVector(P.f, a * sp).addScaledVector(right, b * sp).normalize(); if (stuck || free(n)) { P.n.copy(n); break; } } }
   for (const v of [P.f, P.s]) v.addScaledVector(P.n, -v.dot(P.n)).normalize(); P.c = cellAt(P.n.x, P.n.y, P.n.z);
   const g = ground(P.n.x, P.n.y, P.n.z), top = LEVEL - 1.15; P.swim = g < top && P.alt <= top + .1;
-  if (P.swim) { P.vy = 0; P.alt += (top - P.alt) * Math.min(1, dt * 6); if (key.Space) { P.vy = 3.5; P.alt += .11; } }
+  if (P.swim && (sink || P.dive)) { // Tauchen: man schwimmt dahin, wohin man schaut. Ohne Luft treibt man nach oben
+    const was = P.dive, want = P.out ? 3.2 : (key.Space ? 3.2 : 0) - (sink ? 3.2 : 0) + (was ? f / l * 5.5 * fast * Math.sin(P.pitch) : 0); P.vy += (want - P.vy) * Math.min(1, dt * 5); P.alt = Math.max(g, P.alt + P.vy * dt); P.ground = false; P.dive = P.alt < top - (sink || want < 0 ? .02 : .5); if (!P.dive) { P.alt = Math.min(P.alt, top); P.vy = 0; }
+  } else if (P.swim) { P.vy = 0; P.alt += (top - P.alt) * Math.min(1, dt * 6); if (key.Space && !P.up) { P.vy = 3.5; P.alt += .11; } }
   else { if (key.Space && P.ground) { P.vy = 7; P.ground = false; } P.vy -= 20 * dt; P.alt += P.vy * dt; if (P.alt <= g || (P.ground && P.vy <= 0 && P.alt - g < .35)) { P.alt = P.ground || g - P.alt < .4 ? g : Math.min(g, P.alt + dt * 14); P.vy = 0; P.ground = true; } else if (P.alt > g + .05) P.ground = false; }
+  if (!P.swim) P.dive = false; if (!key.Space) P.up = false; else if (P.dive) P.up = true; // beim Auftauchen nicht gleich aus dem Wasser springen
+  const cap = breath(G), under = P.alt + 1.62 < LEVEL; P.air = Math.max(0, Math.min(cap, (P.air ?? cap) + (under ? -dt : dt * cap / 1.5))); if (under && !P.air && !P.out) { P.out = true; toast('Luft alle! Du treibst nach oben', 1); } if (!under) P.out = false;
 }
 const view = new T.Matrix4(), tilt = new T.Quaternion(), aspect = () => innerWidth / innerHeight;
 function camera(dt) {
@@ -445,7 +457,8 @@ function frame(now) {
   LEVEL += ((S ? S.level : 0) - LEVEL) * Math.min(1, dt * 3); seaU.t.value = T0; seaU.r.value = RAD + LEVEL; $('under').style.opacity = on && !globe && eye + 1.62 < LEVEL ? .55 : 0;
   for (const f of float) { const swim = HG[f.c] < LEVEL - .2, h = swim ? LEVEL : HG[f.c] + .3; f.h += (h - f.h) * Math.min(1, dt * 3); up(f.c, f.g.position).multiplyScalar(RAD + f.h + (swim ? Math.sin(T0 * 1.3 + f.p) * .05 : 0)); f.g.quaternion.copy(f.q); if (swim) { f.g.rotateX(Math.sin(T0 * 1.1 + f.p) * .09); f.g.rotateZ(Math.cos(T0 * .9 + f.p) * .09); } }
   sky.rotation.y = T0 * .006; for (const g of gulls) { const a = T0 * (.16 + g.i * .03) + g.i * 2, th = (20 + g.i * 6) / RAD; g.g.position.setFromSphericalCoords(RAD + 9 + g.i * 2 + Math.sin(T0 + g.i), th, a); g.g.up.copy(g.g.position).normalize(); g.g.lookAt(V().setFromSphericalCoords(RAD + 9 + g.i * 2, th, a + .1)); g.L.rotation.z = -Math.sin(T0 * 6 + g.i) * .45; g.Q.rotation.z = -g.L.rotation.z; }
-  for (const m of machines.values()) { if (m.s < 1) m.s = Math.min(1, m.s + dt * 5); if (m.b.q > 0) m.run += dt; if (m.bad) m.warn.position.copy(m.up).multiplyScalar(RAD + HG[m.i] + 3.9 + Math.sin(T0 * 4) * .15); } pace(dt); drawMachines(); drawDeco(); for (const a of avatars.values()) if (a.to) a.pose(a.to.straw, a.to.mouth, a.to.full, a.to.pail, dt);
+  for (const m of machines.values()) { if (m.s < 1) m.s = Math.min(1, m.s + dt * 5); if (m.b.q > 0 || m.t === 'electro' && m.b.q) m.run += dt * (BUILD[m.t].gen ? m.b.q / m.b.cap : m.b.pow ? Math.max(.25, Math.min(1, Math.abs(m.b.f))) : 1); if (m.bad) m.warn.position.copy(m.up).multiplyScalar(RAD + HG[m.i] + 3.9 + Math.sin(T0 * 4) * .15); } pace(dt); drawMachines(); drawDeco(); for (const a of avatars.values()) if (a.to) a.pose(a.to.straw, a.to.mouth, a.to.full, a.to.pail, dt);
+  if (S) { camelT += dt; if (Math.abs(S.time - camelT) > 3) camelT = S.time; else camelT += (S.time - camelT) * Math.min(1, dt); }
   drawHoses(now); crates.count = 0; const q = T0 * .9 % 1; for (const b of beltRun) { D.matrix.copy(b.m).setPosition(b.a.x + (b.b.x - b.a.x) * q, b.a.y + (b.b.y - b.a.y) * q, b.a.z + (b.b.z - b.a.z) * q); if (crates.count < MAXI) { crates.setMatrixAt(crates.count, D.matrix); crates.setColorAt(crates.count++, K.set(b.c)); } } if (beltRun.length) flushI(crates);
   for (const v of avatars.values()) if (v.to) { v.g.position.lerp(v.to.p, Math.min(1, dt * 10)); by.copy(v.g.position).normalize(); bz.copy(v.to.f).negate(); bx.crossVectors(by, bz).normalize(); bz.crossVectors(bx, by); view.makeBasis(bx, by, bz); v.g.quaternion.setFromRotationMatrix(view); v.st.scale.setScalar(1 + v.to.straw * .35); v.g.children[1].position.y = 1.5 + (v.to.use ? Math.sin(T0 * 20) * .03 : 0); }
   if (on && now - tHud > 120) { tHud = now; hud(); ambience(); } if (on) compass(); if (on && now - tPos > 100) { tPos = now; send({ a: 'pos', p: P.n.clone().multiplyScalar(RAD + P.alt).toArray().map(v => +v.toFixed(3)), f: P.f.toArray().map(v => +v.toFixed(3)), u: use, t: target }); }

@@ -30,7 +30,7 @@ const rooms = new Map(); // Code -> { w, c: Map(ws -> Spieler), v }
 const file = id => path.join(DATA, id + '.json');
 function store(id, r) { const f = file(id); fs.writeFileSync(f + '.tmp', JSON.stringify(r.w.save())); fs.renameSync(f + '.tmp', f); }
 // Spielstand lesen. Stände der alten, kleineren Kugel passen nicht mehr und werden zur Seite gelegt
-function load(id) { if (!fs.existsSync(file(id))) return null; const s = JSON.parse(fs.readFileSync(file(id), 'utf8')); if (s.v === 3) return s; fs.renameSync(file(id), path.join(DATA, id + '.alt')); return null; }
+function load(id) { if (!fs.existsSync(file(id))) return null; const s = JSON.parse(fs.readFileSync(file(id), 'utf8')); if (s.v === 3 || s.v === 4) return s; fs.renameSync(file(id), path.join(DATA, id + '.alt')); return null; }
 function open(id, crew) {
   let r = rooms.get(id); if (r) return r;
   const old = load(id);

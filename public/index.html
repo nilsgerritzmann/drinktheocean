@@ -12,17 +12,18 @@
 <canvas id="view"></canvas>
 <div id="under"></div>
 <div id="hud" hidden>
-  <div id="bank"><b id="money">0 €</b><span id="income"></span></div>
+  <div id="bank"><b id="money">0 €</b><span id="income"></span><span id="power" hidden></span></div>
   <div id="sea" aria-label="Wasserstand"><div id="seafill"></div><div id="marks"></div><b id="seapct"></b><span id="level"></span><span id="next"></span></div>
   <div id="cross"></div>
   <div id="info" hidden></div>
   <div id="guide"><svg id="arrow" viewBox="0 0 24 24" width="26" height="26"><path d="M12 2 21 21 12 16 3 21Z" fill="#fff" stroke="#0b3a46" stroke-width="2" stroke-linejoin="round"/></svg><span id="way"></span></div>
+  <div id="air" hidden><span id="airtext"></span><div><i id="airfill"></i></div></div>
   <div id="toast" role="status"></div>
   <div id="crew"></div>
   <div id="belt"><div id="mouth"><div id="face"><i></i><i></i><u></u></div><span id="mouthtext"></span></div><div id="bar"></div></div>
-  <div id="keys"><kbd>E</kbd> Laden <kbd>R</kbd> Drehen <kbd>H</kbd> Zum Start <kbd>G</kbd> Erdkugel <kbd>M</kbd> Ton <kbd>Esc</kbd> Maus frei</div>
+  <div id="keys"><kbd>E</kbd> Laden <kbd>R</kbd> Drehen <kbd>X</kbd> Abbauen <kbd>C</kbd> Tauchen <kbd>H</kbd> Zum Start <kbd>G</kbd> Erdkugel <kbd>M</kbd> Ton <kbd>Esc</kbd> Maus frei</div>
   <div id="stick"><div id="knob"></div></div>
-  <div id="pads"><button id="tshop">Laden</button><button id="tglobe">Kugel</button><button id="tturn" hidden>Drehen</button><button id="tjump" aria-label="Springen">↑</button><button id="tact">Trinken</button></div>
+  <div id="pads"><button id="tshop">Laden</button><button id="tglobe">Kugel</button><button id="tturn" hidden>Drehen</button><button id="tset" hidden>Einstellen</button><button id="tdive" hidden aria-label="Tauchen">↓</button><button id="tjump" aria-label="Springen">↑</button><button id="tact">Trinken</button></div>
   <button id="resume" hidden>Weiterspielen</button>
 </div>
 <section id="shop" hidden><header><h2>Laden</h2><b id="shopmoney"></b><button id="close">Schließen</button></header>
