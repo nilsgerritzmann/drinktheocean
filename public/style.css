@@ -30,7 +30,7 @@ button:hover{background:#ff7065}button:active{transform:translateY(3px);box-shad
 #shop{position:fixed;right:0;top:0;bottom:0;width:min(430px,100%);background:#f9ebc8;border-left:10px solid #8f5f36;padding:20px 24px;overflow:auto}
 #shop header{display:flex;align-items:center;gap:14px}#shop h2{font-size:32px;margin:0}#shop header b{margin-left:auto}#shop h3{margin:22px 0 6px;font-size:20px;color:#8a4b1f}
 .buy{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;padding:10px 0;border-top:2px solid #dcc48f}.buy img{width:52px;height:52px;background:#a8743f;border-radius:10px}.buy>div{flex:1;min-width:150px}.buy b{display:block}.buy p{margin:0;font-size:14px}.buy button{min-width:112px}.buy button:disabled{background:#dfcc9c;color:#6b5330;box-shadow:none;cursor:default}.buy .back{min-height:30px;font:800 14px Nunito,sans-serif;padding:2px 12px;background:#e6d09a;color:#4a2f17;box-shadow:none;margin-left:auto}.locked{opacity:.55}.buy small{color:#8a4b1f;font-weight:800}
-#close,#reset,#back,#sound,#new,#old{background:#e6d09a;color:#4a2f17;box-shadow:none}#invite,#reset,#back,#sound{display:block;width:100%;margin-top:12px}
+#close,#reset,#back,#sound,#kamera,#bild,#blur,#new,#old{background:#e6d09a;color:#4a2f17;box-shadow:none}#invite,#reset,#back,#sound,#kamera,#bild,#blur{display:block;width:100%;margin-top:12px}
 #start,#end{position:fixed;inset:0;display:grid;align-items:center;padding:24px 7vw;overflow:auto}#start>div,#end>div{max-width:470px}
 #start h1,#end h1{font-size:clamp(56px,11vw,128px);line-height:.88;margin:0 0 16px;color:#fff;text-shadow:0 5px 0 #0b3a46}
 #start p,#end p{background:#f9ebc8;border-radius:12px;padding:10px 16px;margin:0 0 12px}#mode:empty{display:none}
