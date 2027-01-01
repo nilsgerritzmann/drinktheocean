@@ -1,103 +1,88 @@
 // Spielregeln. Laufen unverändert auf dem Server (Mehrspieler) und im Browser (Solo).
-export const N = 80, C = 2;               // Felder pro Seite, Meter pro Feld
-export const TOTAL = 1e7;                 // Liter im Ozean
-const MX = 40, MZ = 36;                   // Mitte des Beckens (in Feldern)
-const RAD = [29, 25, 20.5, 16, 11, 6.5];  // Ränder der Terrassen
-export const SHELF = [-1.6, -4, -8, -13, -19, -26];
-export const LAND = .6;
-const RAMP = [[30.6, LAND], [27, -1.6], [22.7, -4], [18.2, -8], [13.5, -13], [8.7, -19], [4, -26]];
-export const SPAWN = { x: 81, z: 142 };
-export const OFFICE = { x: 45, z: 70, w: 3 };   // linke obere Ecke, 3x3 Felder
-export const idx = (x, z) => z * N + x;
-export const DIRS = [[0, -1], [1, 0], [0, 1], [-1, 0]];
+import { CELLS, NB, BACK, DIR, CAP, TOTAL, H, LAND, START, OFFICE, R, isOffice, dist, cellAt } from './globe.js';
+export { TOTAL };
 
-// ---------- Gelände: Terrassen, damit man auf jeder Stufe gut bauen kann
-export const H = new Float32Array(N * N);
-for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) {
-  const dx = x + .5 - MX, dz = z + .5 - MZ, a = Math.atan2(dz, dx);
-  const r = Math.hypot(dx, dz) * (1 + .06 * Math.sin(3 * a + 1) + .04 * Math.sin(5 * a + 2) + .025 * Math.sin(9 * a));
-  let h = LAND;
-  for (let k = 0; k < RAD.length; k++) if (r < RAD[k]) h = SHELF[k];
-  if (Math.abs(dx) < 2 && dz > 0 && r < RAMP[0][0]) {
-    h = SHELF[5];
-    for (let k = 0; k < RAMP.length - 1; k++) {
-      const [r0, h0] = RAMP[k], [r1, h1] = RAMP[k + 1];
-      if (r <= r0 && r >= r1) h = h0 + (h1 - h0) * (r0 - r) / (r0 - r1);
-    }
-  }
-  const edge = Math.min(x, z, N - 1 - x, N - 1 - z);
-  if (edge < 3) h = Math.max(h, LAND + (3 - edge) * 1.7);
-  H[idx(x, z)] = h;
-}
-export const isOffice = (x, z) => x >= OFFICE.x && x < OFFICE.x + OFFICE.w && z >= OFFICE.z && z < OFFICE.z + OFFICE.w;
-// Wassermenge bei gegebenem Pegel, auf TOTAL normiert
-const DEPTHS = new Map(); for (const h of H) if (h < 0) DEPTHS.set(h, (DEPTHS.get(h) || 0) + 1);
-const geo = y => { let v = 0; for (const [h, n] of DEPTHS) if (h < y) v += (y - h) * n; return v; };
-const GEO0 = geo(0);
-export const volumeAt = y => geo(y) / GEO0 * TOTAL;
-export const SHELF_LEFT = SHELF.map(volumeAt); // Restwasser, wenn die Terrasse trockenfällt
-export function levelFor(left) {
-  if (left >= TOTAL) return 0; if (left <= 0) return SHELF[5];
-  let lo = SHELF[5], hi = 0;
-  for (let i = 0; i < 26; i++) { const m = (lo + hi) / 2; if (volumeAt(m) > left) hi = m; else lo = m; }
-  return (lo + hi) / 2;
-}
+// ---------- Ausrüstung: kauft und trägt jeder selbst
+export const STRAWS = [
+  { name: 'Papierstrohhalm', v: 1, cost: 0 }, { name: 'Cocktailstrohhalm', v: 2.5, cost: 15 }, { name: 'XXL-Strohhalm', v: 7, cost: 90 },
+  { name: 'Gartenschlauch', v: 25, cost: 900 }, { name: 'Feuerwehrschlauch', v: 110, cost: 11000 }, { name: 'Kanalrohr', v: 600, cost: 160000 }, { name: 'Schwarzes Loch am Stiel', v: 4000, cost: 4e6 }];
+export const MOUTHS = [
+  { name: 'Normaler Mund', v: 2, cost: 0 }, { name: 'Dicke Backen', v: 4, cost: 8 }, { name: 'Hamsterbacken', v: 9, cost: 30 },
+  { name: 'Pelikanschnabel', v: 22, cost: 120 }, { name: 'Kugelfischbacken', v: 70, cost: 900 }, { name: 'Nilpferdmaul', v: 300, cost: 8000 }, { name: 'Walmaul', v: 2500, cost: 100000 }];
+export const PAILS = [
+  { name: 'Kein Eimer', v: 0, cost: 0 }, { name: 'Sandeimer', v: 15, cost: 60 }, { name: 'Putzeimer', v: 50, cost: 500 },
+  { name: 'Regentonne auf Rädern', v: 250, cost: 5000 }, { name: 'Badewanne auf Rädern', v: 1500, cost: 60000 }, { name: 'Tankanhänger', v: 12000, cost: 900000 }];
+export const GEAR = { straw: STRAWS, mouth: MOUTHS, pail: PAILS };
+export const SCOOP = 2.2, DUMP = .7, ARM = 9, DUMP_REACH = 6.5; // Sekunden für einen vollen Eimer, fürs Ausleeren; Meter
 
-// ---------- Katalog
-export const TOOLS = [ // kauft jeder für sich
-  { name: 'Papierstrohhalm', rate: .5, cost: 0 },
-  { name: 'Cocktailstrohhalm', rate: 1.5, cost: 15 },
-  { name: 'XXL-Strohhalm', rate: 4, cost: 90 },
-  { name: 'Gartenschlauch', rate: 20, cost: 700 },
-  { name: 'Feuerwehrschlauch', rate: 150, cost: 9000 },
-  { name: 'Kanalrohr', rate: 1000, cost: 150000 },
-  { name: 'Schwarzes Loch am Stiel', rate: 6000, cost: 4e6 },
-];
-export const BUILD = { // need: so viel muss die Crew insgesamt verdient haben
-  pipe:   { name: 'Rohr', cost: 4, grow: 1, need: 40 },
-  pump:   { name: 'Pumpe', cost: 60, grow: 1.3, need: 40, rate: 3 },
-  filter: { name: 'Filter', cost: 250, grow: 1.35, need: 250, rate: 6 },
-  desal:  { name: 'Entsalzer', cost: 6000, grow: 1.4, need: 6000, rate: 6 },
-  bottle: { name: 'Abfüller', cost: 60000, grow: 1.4, need: 50000, rate: 6 },
-  belt:   { name: 'Fließband', cost: 40, grow: 1, need: 50000 },
+// ---------- Bauteile: liegen im Inventar dessen, der sie gekauft oder abgebaut hat. need: so viel muss die Crew verdient haben
+export const BUILD = {
+  pipe:    { name: 'Rohr', cost: 4, grow: 1, need: 90, pack: 10, info: 'Leitet Wasser weiter' },
+  pump:    { name: 'Pumpe', cost: 90, grow: 1.3, need: 90, rate: 3, pack: 1, info: 'Saugt das Wasser ringsum ab' },
+  filter:  { name: 'Filter', cost: 300, grow: 1.35, need: 350, rate: 6, pack: 1, info: 'Verdreifacht den Wert' },
+  station: { name: 'Ausleerstation', cost: 900, grow: 2.2, need: 800, pack: 1, info: 'Kauft Wasser, aus Mund, Eimer, Rohr oder Band' },
+  desal:   { name: 'Entsalzer', cost: 6000, grow: 1.4, need: 6000, rate: 6, pack: 1, info: 'Macht gefiltertes Wasser 8 € wert' },
+  bottle:  { name: 'Abfüller', cost: 60000, grow: 1.4, need: 50000, rate: 6, pack: 1, info: 'Verdreifacht den Wert noch einmal' },
+  belt:    { name: 'Fließband', cost: 40, grow: 1, need: 50000, pack: 10, info: 'Bringt Flaschen vom Abfüller zur Station' },
 };
 export const UP = { // gilt für alle
   price: { name: 'Besserer Preis', info: 'Jeder Liter bringt 30 % mehr', base: 120, grow: 3.8, max: 16, need: 60, f: 1.3 },
-  pump:  { name: 'Stärkere Pumpen', info: 'Pumpen fördern 60 % mehr', base: 400, grow: 5.5, max: 12, need: 300, f: 1.6 },
+  pump:  { name: 'Stärkere Pumpen', info: 'Pumpen fördern 60 % mehr', base: 400, grow: 5.5, max: 12, need: 350, f: 1.6 },
+  hose:  { name: 'Längere Saugschläuche', info: 'Pumpen erreichen 50 % weiter entferntes Wasser', base: 500, grow: 5, max: 8, need: 700, f: 1.5 },
   pipe:  { name: 'Dickere Rohre', info: 'Jedes Rohrnetz schafft 60 % mehr', base: 300, grow: 5, max: 12, need: 500, f: 1.6 },
   mach:  { name: 'Schnellere Maschinen', info: 'Filter, Entsalzer, Abfüller und Bänder schaffen 60 % mehr', base: 700, grow: 5.5, max: 12, need: 900, f: 1.6 },
 };
-export const PIPE_CAP = 12, BELT_CAP = 24, PUMP_REACH = 3;
+export const PIPE_CAP = 12, BELT_CAP = 24, HOSE = 18;
 export const VALUE = { raw: 1, filter: 3, desal: 8, bottle: 3 };
+export const FINDS = ['Flaschenpost', 'Schatztruhe', 'Alter Stiefel', 'Goldener Anker', 'Perle', 'Taucherhelm', 'Krone', 'Toaster'];
 
 const num = (v, lo, hi) => typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi;
-const cell = v => Number.isInteger(v) && v >= 0 && v < N;
+const cell = v => Number.isInteger(v) && v >= 0 && v < CELLS;
+const vec = (v, hi) => Array.isArray(v) && v.length === 3 && v.every(n => num(n, -hi, hi));
+const orders = new Map(); // Felder nach Entfernung sortiert, je Pumpenstandort
+function order(i) {
+  let o = orders.get(i); if (o) return o;
+  const d = new Float32Array(CELLS); for (let j = 0; j < CELLS; j++) d[j] = dist(i, j);
+  o = { c: Uint16Array.from({ length: CELLS }, (_, j) => j).sort((a, b) => d[a] - d[b]) }; o.d = Float32Array.from(o.c, j => d[j]);
+  if (orders.size > 400) orders.delete(orders.keys().next().value); orders.set(i, o); return o;
+}
 
 export class World {
-  constructor(save, now = Date.now()) {
-    Object.assign(this, { money: 0, earned: 0, left: TOTAL, time: 0, done: false, last: now, away: null,
-      up: { price: 0, pump: 0, pipe: 0, mach: 0 }, tools: {} });
-    this.b = new Map();        // Feldindex -> { t, d }
-    this.players = new Map();  // pid -> { x, z, drink }
-    this.dirty = true; this.version = 0; this.events = []; this.acc = 0;
-    this.flow = { litres: 0, cash: 0 }; this.hand = 0;
+  constructor(save, now = Date.now(), rnd = Math.random) {
+    Object.assign(this, { money: 0, earned: 0, time: 0, done: false, last: now, away: null, up: { price: 0, pump: 0, hose: 0, pipe: 0, mach: 0 }, gear: {} });
+    this.w = Float64Array.from(CAP); this.b = new Map(); this.players = new Map();
+    this.changed = new Set(); this.dirty = true; this.version = 0; this.events = []; this.flow = { litres: 0, cash: 0 };
     if (save) {
-      for (const k of ['money', 'earned', 'left', 'time', 'done', 'last']) this[k] = save[k];
-      Object.assign(this.up, save.up); this.tools = { ...save.tools };
+      for (const k of ['money', 'earned', 'time', 'done', 'last', 'finds']) this[k] = save[k];
+      Object.assign(this.up, save.up); for (const k in save.gear) this.gear[k] = { ...save.gear[k], inv: { ...save.gear[k].inv } };
       for (const [i, t, d] of save.b) if (BUILD[t]) this.b.set(i, { t, d });
+      for (let i = 0; i < CELLS; i++) if (save.dry[i] === '1') this.w[i] = 0; for (const [i, v] of save.part) this.w[i] = v;
+    } else {
+      this.finds = []; const near = order(START); // Fundstücke: nah an der Insel dichter, damit es früh etwas zu entdecken gibt
+      for (let n = 0; n < 70; n++) { const k = Math.floor((n < 14 ? .03 + rnd() * .1 : .1 + rnd() * .9) * CELLS) % CELLS, i = near.c[k]; if (CAP[i] > 0 && !this.finds.some(f => f[0] === i)) this.finds.push([i, n % FINDS.length, 0]); }
     }
-    this.level = levelFor(this.left);
+    this.left = this.w.reduce((a, b) => a + b, 0);
     if (save) this.catchUp(now);
   }
   mult(k) { return UP[k].f ** this.up[k]; }
-  count(t) { let n = 0; for (const b of this.b.values()) if (b.t === t) n++; return n; }
-  cost(t) { return Math.round(BUILD[t].cost * BUILD[t].grow ** (BUILD[t].grow > 1 ? this.count(t) : 0)); }
+  me(pid) { return this.gear[pid] ??= { straw: 0, mouth: 0, pail: 0, m: 0, p: 0, inv: {} }; }
+  count(t) { let n = 0; for (const b of this.b.values()) if (b.t === t) n++; for (const k in this.gear) n += this.gear[k].inv[t] | 0; return n; }
+  cost(t, n = this.count(t)) { return Math.round(BUILD[t].cost * BUILD[t].grow ** (BUILD[t].grow > 1 ? n : 0)); }
   upCost(k) { return this.up[k] < UP[k].max ? Math.round(UP[k].base * UP[k].grow ** this.up[k]) : Infinity; }
-  tool(pid) { return this.tools[pid] | 0; }
-  wet(x, z) { return x >= 0 && z >= 0 && x < N && z < N && H[idx(x, z)] < this.level - .02; }
-  waterNear(x, z, r) {
-    for (let a = -r; a <= r; a++) for (let c = -r; c <= r; c++) if (a * a + c * c <= r * r + 1 && this.wet(x + a, z + c)) return true;
-    return false;
+  get reach() { return Math.min(HOSE * this.mult('hose'), 999); }
+  wet(i) { return this.w[i] > 0; }
+
+  // ---------- Wasser
+  take(i, l) { const t = Math.min(l, this.w[i]); if (t > 0) { this.w[i] -= t; if (this.w[i] < 1e-6) this.w[i] = 0; this.left -= t; this.changed.add(i); } return t; }
+  nextWet(i, b) { // nächstes nasses Feld in Reichweite einer Pumpe, sonst -1
+    const o = order(i); let p = b.ptr || 0; while (p < CELLS && this.w[o.c[p]] <= 0) p++; b.ptr = p;
+    return p < CELLS && o.d[p] <= this.reach ? o.c[p] : -1;
+  }
+  suck(i, b, l) { let got = 0; for (let n = 0; n < 400 && l - got > 1e-9; n++) { const j = this.nextWet(i, b); if (j < 0) { this.dirty = true; break; } got += this.take(j, l - got); } return got; }
+  sip(i, l) { // Strohhalm und Eimer: erst das anvisierte Feld, dann die direkt daneben
+    let got = this.take(i, l), ring = [i]; const seen = new Set(ring);
+    for (let r = 0; r < 2 && l - got > 1e-9; r++) { const next = []; for (const c of ring) for (let s = 0; s < 4; s++) { const j = NB[c * 4 + s]; if (!seen.has(j)) { seen.add(j); next.push(j); got += this.take(j, l - got); } } ring = next; }
+    return got;
   }
 
   // ---------- Wasserfluss. Gerechnet wird mit Mengen pro Sekunde, nicht mit einzelnen Tropfen.
@@ -107,7 +92,7 @@ export class World {
     const port = (i, side) => { // Anschluss von Gebäude i auf der Seite side
       const b = this.b.get(i); if (!b) return null;
       if (b.t === 'pipe' || b.t === 'pump') return 'n' + i;
-      if (b.t === 'belt') return null;
+      if (b.t === 'belt' || b.t === 'station') return null;
       if (side === (b.d + 2) % 4) return 'i' + i;
       if (side === b.d && b.t !== 'bottle') return 'o' + i;
       return null;
@@ -115,14 +100,11 @@ export class World {
     for (const [i, b] of this.b) for (const k of ['n', 'i', 'o']) par.set(k + i, k + i);
     const toOffice = new Set();
     for (const i of this.b.keys()) {
-      const x = i % N, z = i / N | 0;
       for (let s = 0; s < 4; s++) {
         const p = port(i, s); if (!p) continue;
-        const nx = x + DIRS[s][0], nz = z + DIRS[s][1];
-        if (isOffice(nx, nz)) { toOffice.add(p); continue; }
-        if (nx < 0 || nz < 0 || nx >= N || nz >= N) continue;
-        const q = port(idx(nx, nz), (s + 2) % 4);
-        if (q) par.set(find(p), find(q));
+        const j = NB[i * 4 + s];
+        if (this.isSink(j)) { toOffice.add(p); continue; }
+        const q = port(j, BACK[i * 4 + s]); if (q) par.set(find(p), find(q));
       }
     }
     const nets = new Map();
@@ -130,11 +112,12 @@ export class World {
     const mach = [], M = this.mult('mach');
     for (const [i, b] of this.b) {
       const e = { i, b, lim: 1, in: 0, v: 0, cap: 0, out: null, s: '' };
+      if (b.t === 'station') continue;
       if (b.t === 'pipe') { net('n' + i).pipe = true; b.net = net('n' + i); continue; }
       if (b.t === 'belt') { b.load = 0; b.v = 0; continue; }
       b.e = e;
       if (b.t === 'pump') {
-        e.wet = this.waterNear(i % N, i / N | 0, PUMP_REACH);
+        e.wet = this.nextWet(i, b) >= 0;
         e.cap = e.wet ? BUILD.pump.rate * this.mult('pump') : 0; e.v = VALUE.raw;
         e.out = net('n' + i); e.out.src.push(e);
       } else {
@@ -191,108 +174,108 @@ export class World {
     if (e.b.t === 'desal') return e.v >= VALUE.filter * .97 ? Math.max(e.v, VALUE.desal) : e.v;
     return e.v * VALUE.bottle;
   }
+  isSink(j) { return isOffice(j) || this.b.get(j)?.t === 'station'; }
   beltNext(i) { // Ziel eines Bandes: Feldindex, 'office' oder null
-    const b = this.b.get(i), x = i % N + DIRS[b.d][0], z = (i / N | 0) + DIRS[b.d][1];
-    if (isOffice(x, z)) return 'office';
-    const n = x >= 0 && z >= 0 && x < N && z < N ? this.b.get(idx(x, z)) : null;
-    return n && n.t === 'belt' && n.d !== (b.d + 2) % 4 ? idx(x, z) : null;
+    const d = this.b.get(i).d, j = NB[i * 4 + d]; if (this.isSink(j)) return 'office';
+    const n = this.b.get(j); return n && n.t === 'belt' && n.d !== BACK[i * 4 + d] ? j : null;
   }
   beltPath(i, d) {
-    const x = i % N + DIRS[d][0], z = (i / N | 0) + DIRS[d][1];
-    if (isOffice(x, z)) return [];
-    if (x < 0 || z < 0 || x >= N || z >= N) return null;
-    let k = idx(x, z); const first = this.b.get(k), path = [];
-    if (!first || first.t !== 'belt' || first.d === (d + 2) % 4) return null;
-    while (k !== 'office') { if (k == null || path.includes(k)) return null; path.push(k); k = this.beltNext(k); }
+    let k = NB[i * 4 + d]; if (this.isSink(k)) return [];
+    const first = this.b.get(k), path = [], seen = new Set();
+    if (!first || first.t !== 'belt' || first.d === BACK[i * 4 + d]) return null;
+    while (k !== 'office') { if (k == null || seen.has(k)) return null; seen.add(k); path.push(k); k = this.beltNext(k); }
     return path;
   }
 
   // ---------- Zeit
-  drain(l) { const t = Math.min(l, this.left); this.left -= t; return t; }
+  nearStation(c) { if (dist(c, OFFICE) < DUMP_REACH) return true; for (const [i, b] of this.b) if (b.t === 'station' && dist(c, i) < DUMP_REACH - 2) return true; return false; }
   tick(dt) {
     if (this.dirty) this.solve();
     if (this.done) return;
-    this.time += dt;
-    const price = this.mult('price');
-    let cash = 0, hand = 0;
-    for (const [pid, p] of this.players) if (p.drink && this.waterNear(p.x / C | 0, p.z / C | 0, 2)) hand += this.drain(TOOLS[this.tool(pid)].rate * dt);
-    cash += hand * price; this.hand = hand / dt;
-    if (this.flow.litres > 0) { const want = this.flow.litres * dt, got = this.drain(want); cash += this.flow.cash * dt * got / want * price; }
-    this.money += cash; this.earned += cash;
-    this.acc += dt;
-    if (this.acc >= 1 || this.left <= 0) {
-      this.acc = 0; this.level = levelFor(this.left);
-      for (const [i, b] of this.b) if (b.t === 'pump' && b.e && b.e.wet !== this.waterNear(i % N, i / N | 0, PUMP_REACH)) { this.dirty = true; break; }
+    this.time += dt; const price = this.mult('price'); let cash = 0;
+    for (const [pid, p] of this.players) {
+      const g = this.me(pid), c = p.c ?? START; p.dump = false;
+      if ((g.m > 0 || g.p > 0) && this.nearStation(c)) { // ausleeren
+        for (const [k, cap] of [['m', MOUTHS[g.mouth].v], ['p', PAILS[g.pail].v]]) { const o = Math.min(g[k], cap / DUMP * dt); g[k] -= o; if (g[k] < 1e-6) g[k] = 0; cash += o * price; } p.dump = true;
+      } else if (p.use && p.t >= 0 && dist(c, p.t) < ARM) {
+        if (p.use === 1) { const l = Math.min(STRAWS[g.straw].v * dt, MOUTHS[g.mouth].v - g.m); if (l > 0) g.m += this.sip(p.t, l); }
+        else { const l = Math.min(PAILS[g.pail].v / SCOOP * dt, PAILS[g.pail].v - g.p); if (l > 0) g.p += this.sip(p.t, l); }
+      }
+      for (const f of this.finds) if (!f[2] && f[0] === c && !this.wet(c)) { f[2] = 1; const v = Math.round(Math.max(20, this.earned * .04)); cash += v; this.events.push({ k: 'find', who: p.name, n: FINDS[f[1]], v, i: c }); }
     }
-    if (this.left <= .5) { this.left = 0; this.level = SHELF[5]; this.done = true; this.dirty = true; this.events.push({ k: 'done' }); }
+    if (this.flow.litres > 0) {
+      let want = 0, got = 0; for (const [i, b] of this.b) if (b.t === 'pump' && b.e?.q > 0) { const q = b.e.q * dt; want += q; got += this.suck(i, b, q); }
+      if (want > 0) cash += this.flow.cash * dt * got / want * price;
+    }
+    this.money += cash; this.earned += cash;
+    if (this.left < .5) { for (let i = 0; i < CELLS; i++) if (this.w[i] > 0) { this.w[i] = 0; this.changed.add(i); } this.left = 0; this.done = true; this.dirty = true; this.events.push({ k: 'done' }); }
   }
   // Niemand da: Die Anlage läuft weiter, bis ihre Pumpen trockenfallen
   catchUp(now) {
-    const sec = (now - this.last) / 1000; this.last = now;
-    if (!(sec > 5)) return;
-    const m = this.money, l = this.left, steps = Math.min(3000, Math.ceil(sec / 2));
-    for (let i = 0; i < steps && !this.done; i++) this.tick(Math.max(sec / steps, .01));
-    this.events = [];
-    if (sec > 60 && this.left < l) this.away = { sec: Math.round(sec), money: this.money - m, litres: l - this.left };
+    const sec = (now - this.last) / 1000; this.last = now; if (!(sec > 5)) return;
+    const m = this.money, l = this.left; let rest = sec;
+    for (let n = 0; n < 4000 && rest > 0 && !this.done; n++) { if (this.dirty) this.solve(); if (!this.flow.litres) break; const dt = Math.max(.5, Math.min(rest, rest / (400 - Math.min(n, 390)))); this.tick(dt); rest -= dt; }
+    this.events = []; if (sec > 60 && this.left < l) this.away = { sec: Math.round(sec), money: this.money - m, litres: l - this.left };
   }
 
   // ---------- Aktionen. Eingaben gelten als nicht vertrauenswürdig.
   act(pid, m, who = '') {
     if (!m || typeof m !== 'object') return 'Ungültig';
-    const p = this.players.get(pid);
+    const p = this.players.get(pid), g = this.me(pid);
     if (m.a === 'pos') {
-      if (p && num(m.x, 0, N * C) && num(m.z, 0, N * C) && num(m.y, -60, 60) && num(m.r, -1e4, 1e4)) Object.assign(p, { x: m.x, y: m.y, z: m.z, r: m.r, drink: m.d === true });
+      if (p && vec(m.p, R + 60) && vec(m.f, 1.01) && Math.hypot(...m.p) > R - 15 && [0, 1, 2].includes(m.u) && (m.t === -1 || cell(m.t))) Object.assign(p, { p: m.p, f: m.f, u: m.u, use: m.u, t: m.t, c: cellAt(...m.p), name: who });
       return '';
     }
-    if (m.a === 'tool') {
-      const t = TOOLS[this.tool(pid) + 1]; if (!t) return 'Mehr geht nicht';
-      if (this.money < t.cost) return 'Zu teuer';
-      this.money -= t.cost; this.tools[pid] = this.tool(pid) + 1; this.events.push({ k: 'tool', who, n: t.name }); return '';
+    if (m.a === 'gear') {
+      if (!Object.hasOwn(GEAR, m.id)) return 'Ungültig';
+      const t = GEAR[m.id][g[m.id] + 1]; if (!t) return 'Mehr geht nicht'; if (this.money < t.cost) return 'Zu teuer';
+      this.money -= t.cost; g[m.id]++; this.events.push({ k: 'buy', who, n: t.name }); return '';
     }
     if (m.a === 'up') {
       if (!Object.hasOwn(UP, m.id) || this.earned < UP[m.id].need) return 'Noch nicht freigeschaltet';
       const c = this.upCost(m.id); if (this.money < c) return 'Zu teuer';
-      this.money -= c; this.up[m.id]++; this.dirty = true; this.events.push({ k: 'up', who, n: UP[m.id].name }); return '';
+      this.money -= c; this.up[m.id]++; this.dirty = true; this.events.push({ k: 'buy', who, n: UP[m.id].name }); return '';
+    }
+    if (m.a === 'part') { // Bauteile kaufen
+      if (!Object.hasOwn(BUILD, m.t) || this.earned < BUILD[m.t].need) return 'Noch nicht freigeschaltet';
+      const n = BUILD[m.t].pack, c = this.cost(m.t) * n; if (this.money < c) return 'Zu teuer';
+      this.money -= c; g.inv[m.t] = (g.inv[m.t] | 0) + n; return '';
+    }
+    if (m.a === 'sell') { // zurückgeben, zum vollen Preis
+      if (!Object.hasOwn(BUILD, m.t) || !(g.inv[m.t] > 0)) return 'Davon hast du nichts';
+      const n = Math.min(BUILD[m.t].pack, g.inv[m.t]); this.money += this.cost(m.t, this.count(m.t) - 1) * n; g.inv[m.t] -= n; return '';
     }
     if (m.a === 'build') {
-      if (!Object.hasOwn(BUILD, m.t) || !cell(m.x) || !cell(m.z) || ![0, 1, 2, 3].includes(m.d)) return 'Ungültig';
-      const why = this.canBuild(m.t, m.x, m.z); if (why) return why;
-      this.money -= this.cost(m.t); this.b.set(idx(m.x, m.z), { t: m.t, d: m.d }); this.dirty = true; return '';
+      if (!Object.hasOwn(BUILD, m.t) || !cell(m.i) || ![0, 1, 2, 3].includes(m.d)) return 'Ungültig';
+      const why = this.canBuild(m.t, m.i, pid); if (why) return why;
+      g.inv[m.t]--; this.b.set(m.i, { t: m.t, d: m.d }); this.dirty = true; return '';
     }
-    if (m.a === 'remove') {
-      if (!cell(m.x) || !cell(m.z)) return 'Ungültig';
-      const b = this.b.get(idx(m.x, m.z)); if (!b) return 'Hier steht nichts';
-      this.b.delete(idx(m.x, m.z)); this.money += this.cost(b.t); this.dirty = true; return '';
-    }
-    if (m.a === 'turn') {
-      if (!cell(m.x) || !cell(m.z)) return 'Ungültig';
-      const b = this.b.get(idx(m.x, m.z)); if (!b) return 'Hier steht nichts';
-      b.d = [0, 1, 2, 3].includes(m.d) ? m.d : (b.d + 1) % 4; this.dirty = true; return '';
+    if (m.a === 'remove' || m.a === 'turn') {
+      if (!cell(m.i)) return 'Ungültig'; const b = this.b.get(m.i); if (!b) return 'Hier steht nichts';
+      if (m.a === 'remove') { this.b.delete(m.i); g.inv[b.t] = (g.inv[b.t] | 0) + 1; } else b.d = [0, 1, 2, 3].includes(m.d) ? m.d : (b.d + 1) % 4;
+      this.dirty = true; return '';
     }
     return 'Ungültig';
   }
-  canBuild(t, x, z) {
-    if (this.earned < BUILD[t].need) return 'Noch nicht freigeschaltet';
-    if (isOffice(x, z)) return 'Hier steht das Wasserbüro';
-    if (this.b.has(idx(x, z))) return 'Feld ist belegt';
-    if (this.wet(x, z)) return 'Noch unter Wasser';
-    if (H[idx(x, z)] > LAND + .1) return 'Hier ist es zu steil';
-    if (t === 'pump' && !this.waterNear(x, z, PUMP_REACH)) return 'Zu weit weg vom Wasser';
-    if (this.money < this.cost(t)) return 'Zu teuer';
+  canBuild(t, i, pid) {
+    if (isOffice(i)) return 'Hier steht das Wasserbüro'; if (this.b.has(i)) return 'Feld ist belegt'; if (this.wet(i)) return 'Noch unter Wasser';
+    if (!(this.me(pid).inv[t] > 0)) return `Nichts mehr im Inventar. Drück E und kauf: ${BUILD[t].name}`;
+    if (t === 'pump' && this.nextWet(i, {}) < 0) return 'Kein Wasser in Reichweite';
     return '';
   }
   layout() { // alles, was der Client zum Zeichnen der Anlage braucht
     const r = v => Math.round(v * 100) / 100;
-    return [...this.b].map(([i, b]) => b.t === 'pipe' ? [i, b.t, b.d, r(b.net.f), r(b.net.v), b.net.over ? 'pipecap' : 'ok', r(PIPE_CAP * this.mult('pipe'))]
+    return [...this.b].map(([i, b]) => b.t === 'station' ? [i, b.t, b.d, 0, 0, 'ok', 0] : b.t === 'pipe' ? [i, b.t, b.d, r(b.net.f), r(b.net.v), b.net.over ? 'pipecap' : 'ok', r(PIPE_CAP * this.mult('pipe'))]
       : b.t === 'belt' ? [i, b.t, b.d, r(b.load), r(b.v), this.beltNext(i) == null ? 'end' : 'ok', r(BELT_CAP * this.mult('mach'))]
       : [i, b.t, b.d, r(b.e.q), r(this.outValue(b.e)), b.e.s, r(b.t === 'pump' ? BUILD.pump.rate * this.mult('pump') : b.e.cap)]);
   }
-  state() {
-    return { money: this.money, earned: this.earned, left: this.left, level: this.level, time: this.time, done: this.done, up: this.up,
-      cash: this.flow.cash * this.mult('price'), litres: this.flow.litres, hand: this.hand };
-  }
+  state() { return { money: this.money, earned: this.earned, left: this.left, time: this.time, done: this.done, up: this.up, cash: this.flow.cash * this.mult('price'), litres: this.flow.litres, n: Object.fromEntries(Object.keys(BUILD).map(t => [t, this.count(t)])) }; }
+  water() { let s = ''; for (let i = 0; i < CELLS; i++) s += String.fromCharCode(40 + this.level(i)); return s; } // Füllstand je Feld, 0 bis 80
+  level(i) { return CAP[i] ? Math.ceil(this.w[i] / CAP[i] * 80) : 0; }
+  delta() { const o = []; for (const i of this.changed) o.push(i, this.level(i)); this.changed.clear(); return o; }
   save(now = Date.now()) {
-    const { money, earned, left, time, done, up, tools } = this;
-    return { v: 1, last: now, money, earned, left, time, done, up, tools, b: [...this.b].map(([i, b]) => [i, b.t, b.d]) };
+    const { money, earned, time, done, up, gear, finds } = this, part = []; let dry = '';
+    for (let i = 0; i < CELLS; i++) { dry += this.w[i] > 0 ? 0 : 1; if (this.w[i] > 0 && this.w[i] < CAP[i]) part.push([i, this.w[i]]); }
+    return { v: 2, last: now, money, earned, time, done, up, gear, finds, dry, part, b: [...this.b].map(([i, b]) => [i, b.t, b.d]) };
   }
 }

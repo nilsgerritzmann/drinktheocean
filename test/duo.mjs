@@ -8,11 +8,13 @@ const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args
 const open = async name => { const p = await (await b.newContext({ viewport: { width: 800, height: 450 } })).newPage(); p.on('pageerror', e => console.log(name, 'FEHLER', e.message)); await p.goto('http://localhost:8200/?w=duowelt1'); await p.fill('#name', name); await p.click('#go button'); await p.waitForTimeout(900); return p; };
 try {
   const [A, B] = await Promise.all([open('Nils'), open('Anna')]); await A.mouse.move(400, 225); await A.waitForTimeout(300);
-  const at = (x, z, tx, tz) => A.evaluate(([x, z, tx, tz]) => { const P = __ozean.P; Object.assign(P, { x, z, y: .6, yaw: Math.atan2(-(tx - x), -(tz - z)), pitch: -Math.atan2(1.62, Math.hypot(tx - x, tz - z)) }); }, [x, z, tx, tz]);
-  const wait = ms => A.waitForTimeout(ms);
-  await A.keyboard.press('Digit3'); await at(87, 138, 91, 133); await wait(700); await A.mouse.down(); await wait(250); await A.mouse.up();
-  await A.keyboard.press('Digit2'); for (const [i, z] of [135, 137, 139].entries()) { await at(87, 138, 91, z); await wait(450); if (!i) await A.mouse.down(); await wait(350); } await A.mouse.up(); await wait(800);
-  const r = p => p.evaluate(() => ({ litres: __ozean.S.litres, cash: __ozean.S.cash, bauten: [...__ozean.layout.values()].map(b => `${b.t} ${b.i % 80},${b.i / 80 | 0} ${b.s}`), money: Math.round(__ozean.S.money) }));
+  // Nils kauft im Laden, stellt die Pumpe ans Wasser und zieht das Rohr mit der Maus bis zur Ausleerstation
+  const wait = ms => A.waitForTimeout(ms), c = (u, v) => 7200 + v * 60 + u;
+  const see = (from, to) => A.evaluate(([f, t]) => { const o = __ozean, P = o.P, a = o.up(t); P.n.copy(o.up(f)); P.f.copy(a).sub(P.n); P.f.addScaledVector(P.n, -P.f.dot(P.n)).normalize(); P.pitch = -Math.atan2(1.55, P.n.distanceTo(a) * 76); }, [from, to]);
+  await A.keyboard.press('KeyE'); await A.click('#parts .buy:nth-child(1) button'); await A.click('#parts .buy:nth-child(2) button'); await wait(400); await A.keyboard.press('KeyE'); await wait(300); console.log('gekauft', await A.evaluate(() => JSON.stringify(__ozean.G.inv)));
+  await A.keyboard.press('Digit4'); await see(c(32, 21), c(34, 21)); await wait(700); await A.mouse.down(); await wait(250); await A.mouse.up();
+  await A.keyboard.press('Digit3'); for (const [i, v] of [22, 23, 24, 25].entries()) { await see(c(32, v), c(34, v)); await wait(450); if (!i) await A.mouse.down(); await wait(350); } await A.mouse.up(); await wait(800);
+  const r = p => p.evaluate(() => ({ litres: __ozean.S.litres, cash: __ozean.S.cash, bauten: [...__ozean.layout.values()].map(b => `${b.t} ${b.i % 60},${(b.i / 60 | 0) % 60} ${b.s}`), money: Math.round(__ozean.S.money) }));
   console.log('Nils', JSON.stringify(await r(A))); console.log('Anna', JSON.stringify(await r(B)));
-  await B.evaluate(() => Object.assign(__ozean.P, { x: 84, z: 146, yaw: -.35, pitch: -.1 })); await wait(1200); await B.screenshot({ path: out + '/7duo.png' });
+  await B.evaluate(() => { const o = __ozean, P = o.P; P.n.copy(o.up(7200 + 20 * 60 + 29)); P.f.copy(o.up(7200 + 23 * 60 + 33)).sub(P.n).normalize(); P.pitch = -.12; }); await wait(1500); await B.screenshot({ path: out + '/7duo.png' });
 } finally { await b.close(); srv.kill(); }

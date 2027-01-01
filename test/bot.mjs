@@ -1,31 +1,33 @@
-// Grobe Tempoprüfung ohne Geometrie: kauft immer das, was sich am schnellsten lohnt. Jeder Kauf kostet Handgriffe (Sekunden).
-import { BUILD, UP, TOOLS, VALUE, TOTAL, SHELF_LEFT } from '../public/sim.js';
-export function play(players = 1, log = false) {
-  const s = { money: 0, earned: 0, left: TOTAL, t: 0, tools: Array(players).fill(0), n: { pump: 0, filter: 0, desal: 0, bottle: 0 }, up: { price: 0, pump: 0, pipe: 0, mach: 0 } };
-  const f = k => UP[k].f ** s.up[k];
-  const rate = () => {
-    const L = s.n.pump * BUILD.pump.rate * f('pump'), m = k => s.n[k] * BUILD[k].rate * f('mach');
-    const a = Math.min(L, m('filter')), b = Math.min(a, m('desal')), c = Math.min(b, m('bottle'));
-    return { L, cash: (L - a + (a - b) * VALUE.filter + (b - c) * VALUE.desal + c * VALUE.desal * VALUE.bottle) * f('price') };
-  };
-  const total = () => rate().cash + s.tools.reduce((a, t) => a + TOOLS[t].rate, 0) * f('price') * .6;
-  const buys = [], marks = []; let busy = 0, last = 0, gap = 0;
-  while (s.left > 0 && s.t < 12 * 3600) {
-    const r = rate(), hand = s.tools.reduce((a, t) => a + TOOLS[t].rate, 0) * (busy > s.t ? .2 : .9);
-    const d = Math.min(s.left, r.L + hand); s.left -= d; const c = r.cash + hand * f('price'); s.money += c; s.earned += c; s.t++;
-    for (let k = 0; k < 6; k++) if (!marks[k] && s.left <= SHELF_LEFT[k] + 1) { marks[k] = s.t; busy = Math.max(busy, s.t) + 90 / players; }
-    if (busy > s.t) continue;
-    const base = total(), opts = [];
-    const tryIt = (name, cost, need, go, undo, sec) => { if (s.earned < need) return; go(); const g = total() - base; undo(); if (g > base * .001) opts.push({ name, cost, go, sec, score: cost / g + Math.max(0, cost - s.money) / base }); };
-    s.tools.forEach((t, i) => { if (TOOLS[t + 1]) tryIt('tool', TOOLS[t + 1].cost, 0, () => s.tools[i]++, () => s.tools[i]--, 4); });
-    for (const k in s.n) tryIt(k, BUILD[k].cost * BUILD[k].grow ** s.n[k] + 40, BUILD[k].need, () => s.n[k]++, () => s.n[k]--, 20);
-    tryIt('pump+', BUILD.pump.cost * BUILD.pump.grow ** s.n.pump + BUILD.filter.cost * BUILD.filter.grow ** s.n.filter, BUILD.filter.need, () => { s.n.pump++; s.n.filter++; }, () => { s.n.pump--; s.n.filter--; }, 40);
-    for (const k of ['price', 'pump', 'mach']) if (s.up[k] < UP[k].max) tryIt(k, UP[k].base * UP[k].grow ** s.up[k] * (k === 'pump' ? 2 : 1), UP[k].need, () => s.up[k]++, () => s.up[k]--, 4);
-    tryIt('beide', UP.pump.base * UP.pump.grow ** s.up.pump * 2 + UP.mach.base * UP.mach.grow ** s.up.mach, UP.mach.need, () => { s.up.pump++; s.up.mach++; }, () => { s.up.pump--; s.up.mach--; }, 8);
-    opts.sort((a, b) => a.score - b.score); const o = opts[0];
-    if (o && s.money >= o.cost) { s.money -= o.cost; o.go(); busy = s.t + o.sec / players; gap = Math.max(gap, s.t - last); last = s.t; buys.push([s.t, o.name]);
-      if (log) console.log((s.t / 60).toFixed(1).padStart(6), o.name.padEnd(7), 'L/s', rate().L.toFixed(0), '€/s', total().toFixed(0), 'übrig', (s.left / TOTAL * 100).toFixed(2) + '%', JSON.stringify(s.n), JSON.stringify(s.up)); }
-  }
-  return { min: s.t / 60, gap: gap / 60, tail: (s.t - last) / 60, n: buys.length, marks: marks.map(m => Math.round(m / 60)), s };
+// Grobe Tempoprüfung: echter Ozean, aber Rohre und Laufwege nur als Zeitaufwand. Kauft, was sich am schnellsten lohnt.
+import { World, BUILD, UP, GEAR, STRAWS, MOUTHS, PAILS, VALUE, TOTAL, SCOOP, DUMP } from '../public/sim.js'; import { START, CELLS, NB, dist } from '../public/globe.js';
+const ord = Array.from({ length: CELLS }, (_, i) => i).sort((a, b) => dist(START, a) - dist(START, b));
+class Bot extends World {
+  rates() { const c = t => this.n[t], f = k => this.mult(k), L = c('pump') * BUILD.pump.rate * f('pump'), m = k => c(k) * BUILD[k].rate * f('mach'), a = Math.min(L, m('filter')), b = Math.min(a, m('desal')), d = Math.min(b, m('bottle')); return { litres: L, cash: L - a + (a - b) * VALUE.filter + (b - d) * VALUE.desal + d * VALUE.desal * VALUE.bottle }; }
+  solve() { this.dirty = false; for (const b of this.b.values()) b.e = { q: BUILD.pump.rate * this.mult('pump') }; this.flow = this.rates(); }
 }
-if (process.argv[1].endsWith('bot.mjs')) for (const p of [1, 2, 4]) { const r = play(p, p === 1 && process.argv[2] === 'log'); console.log(p, 'Spieler:', r.min.toFixed(0), 'min | längste Pause', r.gap.toFixed(1), '| nach letztem Kauf', r.tail.toFixed(1), '| Käufe', r.n, '| Terrassen frei nach min', r.marks.join(' '), JSON.stringify(r.s.n), JSON.stringify(r.s.up), r.s.tools.join()); }
+export function play(players = 1, log = false) {
+  const w = new Bot(null, 0, () => .5); w.finds = []; w.n = { pump: 0, filter: 0, desal: 0, bottle: 0 }; const g = Array.from({ length: players }, () => ({ straw: 0, mouth: 0, pail: 0 }));
+  const hand = x => { const m = MOUTHS[x.mouth].v, p = PAILS[x.pail].v; return (m + p) / (m / STRAWS[x.straw].v + (p ? SCOOP : 0) + 7 + DUMP); };
+  const total = () => (w.rates().cash + g.reduce((a, x) => a + hand(x), 0) * (busy > t ? .3 : 1)) * w.mult('price');
+  let t = 0, busy = 0, last = 0, gap = 0, n = 0, moves = 0, front = 0, next = 0; const marks = {};
+  while (!w.done && t < 6 * 3600) {
+    const h = g.reduce((a, x) => a + hand(x), 0) * (busy > t ? .3 : 1); while (front < CELLS && !w.wet(ord[front])) front++;
+    let l = h; for (let k = front; k < CELLS && l > 0; k++) l -= w.take(ord[k], l); w.money += h * w.mult('price'); w.earned += h * w.mult('price');
+    w.tick(1); t++; for (const q of [90, 75, 50, 25]) if (!marks[q] && w.left < TOTAL * q / 100) marks[q] = Math.round(t / 60);
+    if (busy > t || w.done) continue;
+    const dry = [...w.b].filter(([i, b]) => w.nextWet(i, b) < 0); // trockene Pumpen auf einmal umsetzen
+    if (dry.length > w.n.pump * .3) { for (const [i] of dry) { w.b.delete(i); let k = front; for (; k < CELLS; k++) if (w.wet(ord[k]) && !w.b.has(ord[k])) break; w.b.set(ord[Math.min(k, CELLS - 1)], { t: 'pump', d: 0 }); } w.dirty = true; moves++; busy = t + (20 + 4 * dry.length) / players; continue; }
+    const base = total(), o = []; const opt = (name, cost, need, go, undo, sec) => { if (w.earned < need) return; go(); const d = total() - base; undo(); if (d > base * .002) o.push({ name, cost, go, sec, s: cost / d + Math.max(0, cost - w.money) / base }); };
+    for (const x of g) for (const k in GEAR) { const q = GEAR[k][x[k] + 1]; if (q) opt(k, q.cost, 0, () => x[k]++, () => x[k]--, 3); }
+    for (const k in w.n) opt(k, BUILD[k].cost * BUILD[k].grow ** w.n[k] + 40, BUILD[k].need, () => w.n[k]++, () => w.n[k]--, 20);
+    opt('pump+', BUILD.pump.cost * BUILD.pump.grow ** w.n.pump + BUILD.filter.cost * BUILD.filter.grow ** w.n.filter, BUILD.filter.need, () => { w.n.pump++; w.n.filter++; }, () => { w.n.pump--; w.n.filter--; }, 40);
+    for (const k of ['price', 'pump', 'mach']) if (w.up[k] < UP[k].max) opt(k, w.upCost(k) * (k === 'pump' ? 1.6 : 1), UP[k].need, () => w.up[k]++, () => w.up[k]--, 3);
+    opt('beide', w.upCost('pump') * 1.6 + w.upCost('mach'), UP.mach.need, () => { w.up.pump++; w.up.mach++; }, () => { w.up.pump--; w.up.mach--; }, 6);
+    if (w.up.hose < UP.hose.max && w.earned > UP.hose.need && w.money > w.upCost('hose') && moves > w.up.hose * 1.5) { w.money -= w.upCost('hose'); w.up.hose++; n++; busy = t + 3; continue; }
+    o.sort((a, b) => a.s - b.s); const q = o[0];
+    if (q && w.money >= q.cost) { w.money -= q.cost; q.go(); n++; while (w.b.size < w.n.pump) { let k = front; for (; k < CELLS; k++) if (w.wet(ord[k]) && !w.b.has(ord[k])) break; w.b.set(ord[k], { t: 'pump', d: 0 }); } w.dirty = true; busy = t + q.sec / players; gap = Math.max(gap, t - last); last = t; }
+    if (log && t > next) { next = t + 240; console.log((t / 60).toFixed(0).padStart(4), q?.name, 'L/s', w.rates().litres.toFixed(0), 'hand', h.toFixed(1), '€/s', total().toFixed(0), 'übrig', (w.left / TOTAL * 100).toFixed(1), JSON.stringify(w.n), JSON.stringify(w.up), JSON.stringify(g[0]), 'Umzüge', moves); }
+  }
+  return `${players} Spieler: ${(t / 60).toFixed(0)} min | längste Pause ${(gap / 60).toFixed(1)} | Käufe ${n} | Umzüge ${moves} | übrig nach min ${JSON.stringify(marks)} ${JSON.stringify(w.up)} ${JSON.stringify(g[0])}`;
+}
+console.log(play(+process.argv[2] || 1, process.argv[3] === 'log'));

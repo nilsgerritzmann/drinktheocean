@@ -1,68 +1,38 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { World, TOTAL, H, N, idx, OFFICE, SHELF, levelFor, volumeAt, UP } from '../public/sim.js';
+import { World, TOTAL, UP, BUILD, MOUTHS } from '../public/sim.js'; import { at, NB, BACK, DIR, OFFICE, START, CELLS, CAP, R, isOffice, dist } from '../public/globe.js';
 const near = (a, b, e = .02) => assert.ok(Math.abs(a - b) <= e * Math.max(1, Math.abs(b)), `${a} statt ${b}`);
-const rich = () => { const w = new World(); w.money = 1e9; w.earned = 1e9; w.players.set('p', { x: 80, z: 130, drink: false }); return w; };
-const put = (w, t, x, z, d = 0) => assert.equal(w.act('p', { a: 'build', t, x, z, d }), '', `${t} ${x},${z}`);
-// Küstenfeld suchen: trocken, Wasser in Reichweite, westlich vom Büro auf Höhe des Büros
-const Z = OFFICE.z;
-test('Pegel und Menge passen zusammen', () => { near(levelFor(TOTAL), 0); near(volumeAt(levelFor(TOTAL / 2)), TOTAL / 2); assert.equal(levelFor(0), SHELF[5]); });
-test('Pumpe ohne Abfluss verdient nichts, mit Rohr schon', () => {
-  const w = rich(), px = 45; let pz = Z - 1; while (!w.waterNear(px, pz, 3)) pz--;
-  put(w, 'pump', px, pz); w.tick(1); assert.equal(w.flow.cash, 0);
-  for (let z = pz + 1; z < Z; z++) put(w, 'pipe', px, z);
-  w.tick(1); near(w.flow.litres, 3); near(w.flow.cash, 3); near(TOTAL - w.left, 3);
+const pos = i => [0, 1, 2].map(k => DIR[i * 3 + k] * R), stand = (w, i, u = 0, t = -1, p = 'p') => assert.equal(w.act(p, { a: 'pos', p: pos(i), f: [0, 0, 1], u, t }, 'Nils'), '');
+const rich = () => { const w = new World(); w.money = w.earned = 1e9; w.players.set('p', {}); w.finds = []; w.me('p').inv = Object.fromEntries(Object.keys(BUILD).map(k => [k, 999])); return w; };
+const put = (w, t, i, d = 0) => assert.equal(w.act('p', { a: 'build', t, i, d }), '', `${t} auf ${i}`);
+const U = 34, V = 25, c = (u, v) => at(2, u, v); // erstes Feld nördlich (-v) vom Büro; Maschinen mit Ausgang 2 (+v) zeigen zum Büro
+const wide = () => { const w = rich(); w.up.hose = 4; return w; };
+const line = (w, kinds) => kinds.forEach((k, n) => put(w, k, c(U, V - n), 2));
+test('Jedes Feld hat vier gegenseitige Nachbarn', () => { for (let i = 0; i < CELLS * 4; i++) assert.equal(NB[NB[i] * 4 + BACK[i]], i >> 2); });
+test('Mund wird voll, Station zahlt, größerer Mund fasst mehr', () => {
+  const w = new World(); w.finds = []; w.players.set('p', {}); let t = START; while (CAP[t] <= 0) t = NB[t * 4 + 2]; let s = t; for (let k = 0; k < 2; k++) s = NB[s * 4 + BACK[NB[s * 4] * 4 + 2] * 0];
+  stand(w, s, 1, t); for (let i = 0; i < 50; i++) w.tick(.1); near(w.me('p').m, 2); assert.equal(w.money, 0); near(TOTAL - w.left, 2);
+  stand(w, OFFICE); for (let i = 0; i < 10; i++) w.tick(.1); assert.equal(w.me('p').m, 0); near(w.money, 2);
+  w.money = 100; assert.equal(w.act('p', { a: 'gear', id: 'mouth' }), ''); stand(w, s, 1, t); for (let i = 0; i < 60; i++) w.tick(.1); near(w.me('p').m, MOUTHS[1].v);
+  stand(w, s, 2, t); w.tick(1); assert.equal(w.me('p').p, 0, 'ohne Eimer kein Schöpfen'); w.act('p', { a: 'gear', id: 'pail' }); for (let i = 0; i < 30; i++) w.tick(.1); near(w.me('p').p, 15);
+  stand(w, OFFICE, 1, t); const l = w.left; w.me('p').m = w.me('p').p = 0; w.tick(1); assert.equal(w.left, l, 'nicht quer über die Insel trinken');
 });
-function line(w, kinds) { w.wet = () => false; // trockener Teststrand, Gebäude in einer Reihe ab Büro
-  const x = OFFICE.x; let z = Z - 1; const at = [];
-  for (const k of kinds) { put(w, k, x, z, 2); at.push(idx(x, z)); z--; } return at;
-}
-test('Filter, Entsalzer, Abfüller erhöhen den Wert', () => {
-  for (const [kinds, v] of [[['filter'], 3], [['desal', 'filter'], 8], [['desal'], 1], [['belt', 'bottle', 'desal', 'filter'], 24]]) {
-    const w = rich(); w.waterNear = () => true;
-    line(w, [...kinds, 'pump']); w.solve(); near(w.flow.litres, 3); near(w.flow.cash, 3 * v);
-  }
+test('Pumpe legt ringsum Meeresboden frei und fällt dann trocken', () => {
+  const w = rich(); let i = START; while (w.nextWet(i, {}) < 0) i = NB[i * 4 + 2]; put(w, 'station', NB[i * 4]); put(w, 'pump', i); w.up.pump = 12; const a = w.left; for (let k = 0; k < 400; k++) w.tick(.5);
+  assert.ok(a - w.left > 4); assert.equal(w.b.get(i).e.s, 'dry'); near(w.earned - 1e9, a - w.left, .05); w.up.hose = 1; w.dirty = true; w.tick(.1); assert.equal(w.b.get(i).e.s, 'ok');
 });
-test('Rohrnetz und Maschinen begrenzen den Durchfluss', () => {
-  const w = rich(); w.waterNear = () => true; const x = OFFICE.x;
-  for (let z = Z - 1; z > Z - 4; z--) put(w, 'pipe', x, z);
-  put(w, 'pump', x, Z - 4);
-  for (const [a, b] of [[x - 1, Z - 1], [x - 1, Z - 2], [x + 1, Z - 2], [x - 1, Z - 3], [x + 1, Z - 3]]) put(w, 'pump', a, b);
-  w.solve(); near(w.flow.litres, 12);
-  const f = rich(); f.waterNear = () => true; put(f, 'filter', x, Z - 1, 2); put(f, 'pipe', x, Z - 2);
-  for (const d of [[x - 1, Z - 2], [x + 1, Z - 2], [x, Z - 3]]) put(f, 'pump', ...d);
-  f.solve(); near(f.flow.litres, 6); near(f.flow.cash, 18);
+test('Filter, Entsalzer, Abfüller erhöhen den Wert', () => { for (const [kinds, v] of [[['filter'], 3], [['desal', 'filter'], 8], [['desal'], 1], [['belt', 'bottle', 'desal', 'filter'], 24]]) { const w = wide(); line(w, [...kinds, 'pump']); w.solve(); near(w.flow.litres, 3); near(w.flow.cash, 3 * v); } });
+test('Rohrnetz begrenzt, Filter zuerst, Rest roh', () => {
+  const w = wide(); for (let n = 0; n < 3; n++) put(w, 'pipe', c(U, V - n)); for (const [a, b] of [[U, V - 3], [U - 1, V], [U - 1, V - 1], [U - 1, V - 2], [U + 1, V - 2]]) put(w, 'pump', c(a, b)); w.solve(); near(w.flow.litres, 12);
+  const o = wide(); put(o, 'pipe', c(U, V)); put(o, 'pipe', c(U, V - 1)); put(o, 'pipe', c(U + 1, V - 1)); put(o, 'filter', c(U + 1, V), 2); for (const [a, b] of [[U - 1, V], [U - 1, V - 1], [U, V - 2]]) put(o, 'pump', c(a, b)); o.solve(); near(o.flow.litres, 9); near(o.flow.cash, 21);
 });
-test('Überlauf: Filter zuerst, Rest roh ins Büro', () => {
-  const w = rich(); w.waterNear = () => true; const x = OFFICE.x;
-  put(w, 'pipe', x, Z - 1); put(w, 'pipe', x + 1, Z - 2); put(w, 'pipe', x, Z - 2); put(w, 'filter', x + 1, Z - 1, 2);
-  for (const d of [[x - 1, Z - 1], [x - 1, Z - 2], [x, Z - 3]]) put(w, 'pump', ...d);
-  w.solve(); near(w.flow.litres, 9); near(w.flow.cash, 6 * 3 + 3);
+test('Kreise erzeugen weder Geld noch Wasser', () => { const w = wide(); put(w, 'pump', c(26, 27)); put(w, 'pipe', c(27, 27)); put(w, 'filter', c(28, 27), 1); for (const [a, b] of [[29, 27], [29, 28], [28, 28], [27, 28]]) put(w, 'pipe', c(a, b)); w.solve(); assert.equal(w.flow.litres, 0); });
+test('Geld gemeinsam, Inventar persönlich, Rückgabe zum vollen Preis', () => {
+  const w = new World(); w.players.set('p', {}); w.players.set('q', {}); w.money = w.earned = 5000; assert.equal(w.act('p', { a: 'part', t: 'pipe' }), ''); assert.equal(w.me('p').inv.pipe, 10); assert.equal(w.me('q').inv.pipe, undefined);
+  for (const t of ['pump', 'pump', 'pump']) w.act('p', { a: 'part', t }); w.act('p', { a: 'build', t: 'filter', i: START, d: 0 }); assert.ok(!w.b.size); for (let k = 0; k < 3; k++) w.act('p', { a: 'sell', t: 'pump' }); w.act('p', { a: 'sell', t: 'pipe' }); assert.equal(w.money, 5000); assert.match(w.act('q', { a: 'sell', t: 'pipe' }), /nichts/);
 });
-test('Pumpen nur am Wasser; auf tieferer Terrasse mit Rohr bis nach oben', () => {
-  const w = rich(); assert.equal(w.act('p', { a: 'build', t: 'pump', x: 50, z: 72, d: 0 }), 'Zu weit weg vom Wasser');
-  w.left = TOTAL * .36; w.tick(1); let q = 66; while (!w.waterNear(46, q, 3)) q--; put(w, 'pump', 46, q); for (let k = q + 1; k < Z; k++) put(w, 'pipe', 46, k); w.tick(1); near(w.flow.cash, 3);
+test('Fundstück erst nach dem Trockenlegen', () => { const w = new World(); w.players.set('p', {}); const i = w.finds[0][0]; stand(w, i); w.tick(.1); assert.equal(w.money, 0); w.take(i, 1e9); w.tick(.1); assert.equal(w.money, 20); w.tick(.1); assert.equal(w.money, 20); });
+test('Unsinnige Eingaben ändern nichts', () => { const w = rich(), a = JSON.stringify(w.save(0)); for (const m of [null, 5, {}, { a: 'build', t: '__proto__', i: 1, d: 0 }, { a: 'build', t: 'pump', i: 1.5, d: 0 }, { a: 'build', t: 'pipe', i: 1e9, d: 0 }, { a: 'up', id: 'constructor' }, { a: 'gear', id: 'toString' }, { a: 'part', t: 'valueOf' }, { a: 'sell', t: 'x' }, { a: 'pos', p: [NaN, 0, 0], f: [0, 0, 1], u: 1, t: 2 }, { a: 'pos', p: [0, 0, 0], f: [0, 0, 1], u: 1, t: 2 }, { a: 'remove', i: -1 }]) w.act('p', m); assert.equal(JSON.stringify(w.save(0)), a); });
+test('Speichern, Laden, Weiterlaufen ohne Spieler', () => {
+  const w = wide(); line(w, ['pump']); w.tick(1); const s = JSON.parse(JSON.stringify(w.save(1000))), v = new World(s, 1000 + 3600e3); near(v.away.litres, 10800); near(v.money - w.money, 10800); assert.equal(v.me('p').inv.pipe, 999); assert.equal(v.water().length, CELLS);
 });
-test('Kreise erzeugen weder Geld noch Wasser', () => {
-  const w = rich(); w.waterNear = () => true;
-  put(w, 'pump', 50, 67); put(w, 'pipe', 51, 67); put(w, 'filter', 52, 67, 1); put(w, 'pipe', 53, 67); put(w, 'pipe', 53, 68); put(w, 'pipe', 52, 68); put(w, 'pipe', 51, 68);
-  w.solve(); assert.equal(w.flow.cash, 0); assert.equal(w.flow.litres, 0);
-  for (const [x, z, d] of [[55, 67, 1], [56, 67, 2], [56, 68, 3], [55, 68, 0]]) put(w, 'belt', x, z, d);
-  put(w, 'bottle', 54, 67, 1); w.solve(); assert.equal(w.flow.cash, 0);
-});
-test('Konto gemeinsam, Strohhalm persönlich; Abriss erstattet voll', () => {
-  const w = rich(); w.players.set('q', { x: 1, z: 1 }); const m = w.money;
-  assert.equal(w.act('p', { a: 'tool' }), ''); assert.equal(w.tool('p'), 1); assert.equal(w.tool('q'), 0); assert.ok(w.money < m);
-  const k = w.money; put(w, 'filter', 50, 70); put(w, 'filter', 51, 70); w.act('p', { a: 'remove', x: 50, z: 70 }); w.act('p', { a: 'remove', x: 51, z: 70 }); assert.equal(w.money, k);
-});
-test('Unsinnige Eingaben ändern nichts', () => {
-  const w = rich(), before = JSON.stringify(w.save(0));
-  for (const m of [null, 5, {}, { a: 'build', t: '__proto__', x: 1, z: 1, d: 0 }, { a: 'build', t: 'pump', x: 1.5, z: 1, d: 0 }, { a: 'build', t: 'pump', x: 40, z: 36, d: 0 }, { a: 'up', id: 'constructor' }, { a: 'pos', x: NaN, z: 1 }, { a: 'remove', x: -1, z: 0 }, { a: 'turn', x: 1e9, z: 0 }]) w.act('p', m);
-  assert.equal(JSON.stringify(w.save(0)), before);
-});
-test('Speichern, Laden und Weiterlaufen ohne Spieler', () => {
-  const w = rich(), px = 45; let pz = Z - 1; while (!w.waterNear(px, pz, 3)) pz--;
-  put(w, 'pump', px, pz); for (let z = pz + 1; z < Z; z++) put(w, 'pipe', px, z);
-  const s = JSON.parse(JSON.stringify(w.save(1000))), v = new World(s, 1000 + 3600e3);
-  near(v.away.litres, 3 * 3600); near(v.money - w.money, 3 * 3600);
-  s.up.pump = 12; const u = new World(s, 1000 + 1e9); assert.ok(!u.done && u.left > 0, 'Pumpe am Strand darf nicht den ganzen Ozean leeren');
-});
+test('Starke Pumpen leeren mit langen Schläuchen den ganzen Ozean', () => { const w = rich(); w.up.hose = 8; w.up.pump = 12; line(w, ['pump']); let n = 0; while (!w.done && n++ < 5000) w.tick(2); assert.ok(w.done); assert.equal(w.left, 0); });
