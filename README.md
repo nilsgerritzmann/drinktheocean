@@ -11,10 +11,19 @@ Beim Anlegen einer Welt wählt man, für wie viele Leute sie gedacht ist. Davon 
 | Datei | Inhalt |
 |---|---|
 | `public/sim.js` | Spielregeln und alle Zahlen, gemeinsam für Server und Solo |
+| `public/stil.js` | Treibgut-Baukasten: Farben, Oberflächen, Bretter, Seile, Fässer |
+| `public/modelle.js` | Alle Modelle: Maschinen, Bude, Strohhalme, Eimer, Figur, Pflanzen, Fundsachen |
+| `public/natur.js` | Sand, Meer und Himmel |
 | `public/globe.js` | Erdkugel: Felder, Nachbarn, Gelände |
 | `public/client.js` | 3D-Darstellung, Steuerung, Oberfläche |
 | `public/sound.js`, `public/sounds/` | Geräusche, alle CC0 |
 | `server.js` | Welten, Mitspieler, Speichern |
+
+## Neues Modell im Treibgut-Look
+1. In `public/modelle.js` aus den Teilen von `stil.js` eine Gruppe bauen, zum Beispiel `group(deck(1), barrel(M.blue, .3), box(1, .1, .2, wood(2), 0, 1, 0))`. Maße in Metern. Die Farben stehen als `M` in `stil.js`.
+2. Maschinen kommen unter ihrem Namen aus `sim.js` in `MAKE`: Feld 2 x 2 m, Ausgang nach -z, Eingang bei +z. Inventarbild, Hand und Spiel benutzen dasselbe Modell.
+3. Was sich bewegt, kommt als eigene Gruppe in `g.userData`, seine Bewegung unter demselben Namen in `MOVE`.
+4. Keine durchsichtigen Teile und keine eigenen Bilder: `bake()` macht aus allem ein einziges Netz. Richtwert: nah höchstens 6.000 Dreiecke, fern unter 1.500. Die ferne Fassung entsteht von selbst aus demselben Code (`detail.hi = false`).
 
 ## Updaten
 1. Jeder Push auf `main` aktualisiert die [Testseite](https://nilsgerritzmann.github.io/drinktheocean/) (Solo-Version, eigener Spielstand im Browser).

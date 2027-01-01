@@ -31,41 +31,21 @@ const mine3 = () => { try { const s = JSON.parse(mem.get('ozean-solo-3')); retur
 let crewPick = Math.max(1, Math.min(MAX_CREW, (!ONLINE && mine3()?.crew) || +mem.get('ozean-leute') || (ONLINE ? 2 : 1))); loadGrid(crewPick);
 const wet = i => H[i] < (S ? S.level : 0) - .01, surf = i => Math.max(HG[i], LEVEL);
 function ground(x, y, z) { const [f, a, b] = locate(x, y, z), u = Math.max(0, Math.min(GRID - 1, Math.floor(a))), v = Math.max(0, Math.min(GRID - 1, Math.floor(b))), N = GRID + 1, k = f * N * N + v * N + u, s = Math.max(0, Math.min(1, a - u)), t = Math.max(0, Math.min(1, b - v)); return (CH[k] * (1 - s) + CH[k + 1] * s) * (1 - t) + (CH[k + N] * (1 - s) + CH[k + N + 1] * s) * t; }
-let touch = matchMedia('(pointer:coarse)').matches; const LOW = touch; // Handy: kleinere Schatten, gröbere Wellen
+let touch = matchMedia('(pointer:coarse)').matches;
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), up = (i, v = V()) => v.fromArray(DIR, i * 3);
 const P = { n: up(START), alt: LAND, vy: 0, f: V(0, 0, -1), s: V(1, 0, 0), pitch: -.12, ground: true, swim: false, c: START };
 
-// ---------- Szene
+// ---------- Szene. Oberflächen und Teile: stil.js, Modelle: modelle.js, Sand, Meer und Himmel: natur.js
+import { LOW, detail, mat, M, PAINT, GLOW, box, cyl, group, bake, geoOf, planks, barrel } from './stil.js';
+import * as Mo from './modelle.js';
+import { U, landM, seaM, dome, HORIZON } from './natur.js';
 const R = new T.WebGLRenderer({ canvas: $('view'), antialias: true });
 R.setPixelRatio(Math.min(devicePixelRatio, LOW ? 1.5 : 1.75)); R.shadowMap.enabled = true; R.shadowMap.type = T.PCFSoftShadowMap;
-const scene = new T.Scene(), SKY = new T.Color('#5cc3f2'), SPACE = new T.Color('#16233f'); scene.background = SKY.clone(); const fog = new T.Fog('#a5dcf3', 70, 220);
+const scene = new T.Scene(), SKY = new T.Color(HORIZON), SPACE = new T.Color('#16233f'); scene.background = SKY.clone(); const fog = new T.Fog(HORIZON, 45, 260);
 const cam = new T.PerspectiveCamera(72, 1, .05, 3000); scene.add(cam);
-const hemi = new T.HemisphereLight('#e9fbff', '#d8a86a', 1.7); scene.add(hemi);
-const sun = new T.DirectionalLight('#fff1d0', 2.4); sun.castShadow = true; sun.shadow.mapSize.set(LOW ? 1024 : 2048, LOW ? 1024 : 2048); sun.shadow.bias = -.0006; sun.shadow.normalBias = .04;
-Object.assign(sun.shadow.camera, { left: -34, right: 34, top: 34, bottom: -34, near: 1, far: 160 }); scene.add(sun, sun.target);
-const mat = (c, o = {}) => new T.MeshStandardMaterial({ color: c, roughness: .8, ...o });
-const M = { coral: mat('#ff5a4e'), white: mat('#ffffff'), ink: mat('#3b4a52'), blue: mat('#2f8fd8'), teal: mat('#12a5b8'), yellow: mat('#ffc933'), wood: mat('#b87943'), leaf: mat('#3fa65a'), leaf2: mat('#6dbb4a'), glass: mat('#c8f5ff', { transparent: true, opacity: .55 }), steel: mat('#a9bcc2'), pink: mat('#ff9db0'), bone: mat('#f6ecd6'), rock: mat('#a98f86'), orange: mat('#ff9a3c'), glow1: mat('#8ff7ff'), glow2: mat('#ffb3f4') };
-const box = (w, h, d, m, x = 0, y = 0, z = 0) => { const o = new T.Mesh(new T.BoxGeometry(w, h, d), m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; return o; };
-const cyl = (r, r2, h, m, x = 0, y = 0, z = 0, n = 12) => { const o = new T.Mesh(new T.CylinderGeometry(r, r2, h, n), m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; return o; };
-const ball = (r, m, x = 0, y = 0, z = 0) => { const o = new T.Mesh(new T.IcosahedronGeometry(r, 1), m); o.position.set(x, y, z); o.castShadow = true; return o; };
-const group = (...a) => { const g = new T.Group(); if (a.length) g.add(...a); return g; };
-// Fasst alle festen, einfarbigen Teile einer Gruppe zu einem Netz zusammen (spart Zeichenaufrufe)
-const PAINT = new T.MeshStandardMaterial({ vertexColors: true, roughness: .8 });
-function bake(g) {
-  g.updateMatrixWorld(true); const inv = g.matrixWorld.clone().invert(), P = [], Q = [], K = [], gone = [], mv = Object.values(g.userData);
-  (function walk(o) { if (mv.includes(o)) return; if (o.isMesh && o.material.isMeshStandardMaterial && !o.material.transparent && !o.material.map && o.material.side === T.FrontSide && !o.isInstancedMesh) {
-    const q = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone(); q.applyMatrix4(inv.clone().multiply(o.matrixWorld)); P.push(q.attributes.position.array); Q.push(q.attributes.normal.array); const c = o.material.color; for (let i = 0; i < q.attributes.position.count; i++) K.push(c.r, c.g, c.b); gone.push(o); }
-    for (const c of o.children) walk(c); })(g);
-  for (const o of gone) o.removeFromParent(); const join = a => { const r = new Float32Array(a.reduce((n, x) => n + x.length, 0)); let i = 0; for (const x of a) { r.set(x, i); i += x.length; } return r; };
-  const q = new T.BufferGeometry(); q.setAttribute('position', new T.BufferAttribute(join(P), 3)); q.setAttribute('normal', new T.BufferAttribute(join(Q), 3)); q.setAttribute('color', new T.BufferAttribute(new Float32Array(K), 3));
-  const m = new T.Mesh(q, PAINT); m.castShadow = m.receiveShadow = true; g.add(m); return g;
-}
-// Treibgut-Baukasten: Bretter, Seile, Fässer
-const WOODS = ['#b9824c', '#a06c3c', '#c9965c', '#8f5f36'].map(c => mat(c)), ROPE = mat('#e6cf9a');
-const wood = k => WOODS[((k % 4) + 4) % 4];
-const planks = (w, d, y, n, m = .16, seed = 0) => { const g = group(); for (let i = 0; i < n; i++) { const b = box(w / n - .05, m, d - ((i * 7 + seed) % 3) * .07, wood(i * 3 + seed), (i + .5) * w / n - w / 2, y, ((i * 5 + seed) % 3 - 1) * .03); b.rotation.y = ((i * 13 + seed) % 5 - 2) * .008; g.add(b); } return g; };
-const barrel = (c, y = 0) => group(cyl(.34, .34, .86, c, 0, y + .45, 0, 14), cyl(.37, .37, .07, M.ink, 0, y + .22, 0, 14), cyl(.37, .37, .07, M.ink, 0, y + .68, 0, 14));
-const deck = seed => group(planks(1.9, 1.9, .24, 5, .14, seed), box(1.9, .14, .2, WOODS[3], 0, .1, -.65), box(1.9, .14, .2, WOODS[3], 0, .1, .65), cyl(.13, .13, .22, ROPE, -.86, .3, -.86, 8), cyl(.13, .13, .22, ROPE, .86, .3, .86, 8));
+const hemi = new T.HemisphereLight('#cfeaff', '#e6bd8c', 2.5); scene.add(hemi);
+const sun = new T.DirectionalLight('#ffdfa8', 2.9); sun.castShadow = true; sun.shadow.mapSize.set(LOW ? 1024 : 2048, LOW ? 1024 : 2048); sun.shadow.bias = -.0006; sun.shadow.normalBias = .04;
+Object.assign(sun.shadow.camera, { left: -34, right: 34, top: 34, bottom: -34, near: 1, far: 160 }); scene.add(sun, sun.target, dome); R.toneMapping = T.NeutralToneMapping;
 
 
 // ---------- Lage auf der Kugel: y zeigt vom Mittelpunkt weg, -z zur Seite d des Feldes
@@ -76,8 +56,7 @@ function place(g, i, d = 0, h) { const m = basis(i, d, h); g.quaternion.setFromR
 
 // ---------- Planet: Boden, Meer und Deko hängen an der Größe der Welt und werden zusammen neu gebaut
 let earth = new T.Group(), chunks = []; scene.add(earth);
-const landM = new T.MeshLambertMaterial({ vertexColors: true, flatShading: true });
-const TINT = [[LAND, '#f4d38c'], [-1.2, '#f0c584'], [-5, '#f2a06f'], [-9, '#ec7b7d'], [-13, '#c9609c'], [-17, '#8f59b3'], [-20.5, '#5c52ad'], [-DEPTH, '#38458c']].map(([h, c]) => [h, new T.Color(c)]);
+const TINT = [[LAND, '#f6dfae'], [-1.2, '#efd09a'], [-5, '#eeb083'], [-9, '#dd8a7c'], [-13, '#b96f92'], [-17, '#8767a6'], [-20.5, '#5f5fa6'], [-DEPTH, '#44528f']].map(([h, c]) => [h, new T.Color(c)]);
 const tint = (h, k) => { let n = 0; while (n < 6 && h < TINT[n + 1][0]) n++; const [a, A] = TINT[n], [b, B] = TINT[n + 1]; return k.copy(A).lerp(B, Math.max(0, Math.min(1, (a - h) / (a - b)))); };
 // Ein Würfelkugel-Netz: n Felder je Kante, Ausschnitt ab (u0, v0) mit w x w Feldern
 function patch(f, n, u0, v0, w, radius, color) {
@@ -87,52 +66,42 @@ function patch(f, n, u0, v0, w, radius, color) {
   for (let v = 0, q = 0; v < w; v++) for (let u = 0; u < w; u++) { const i = v * N + u, t = out ? [i, i + 1, i + N + 1, i, i + N + 1, i + N] : [i, i + N + 1, i + 1, i, i + N, i + N + 1]; for (const x of t) idx[q++] = x; }
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(pos, 3)); if (col) g.setAttribute('color', new T.BufferAttribute(col, 3, true)); g.setIndex(new T.BufferAttribute(idx, 1)); return g;
 }
+// Normalen aus dem ganzen Gelände statt aus dem Ausschnitt, sonst sieht man die Ränder
+function smooth(g, f, u0, v0, w) { const a = g.attributes.position, n = new Float32Array(a.count * 3), N = w + 1, e = .9 / GRID, q = (x, y) => { const d = dirAt(f, x, y), r = RAD + ground(...d); return V(d[0] * r, d[1] * r, d[2] * r); }; for (let v = 0; v < N; v++) for (let u = 0; u < N; u++) { const x = (u0 + u) / GRID * 2 - 1, y = (v0 + v) / GRID * 2 - 1, k = q(x + e, y).sub(q(x - e, y)).cross(q(x, y + e).sub(q(x, y - e))).normalize(); if (k.dot(by.fromBufferAttribute(a, v * N + u)) < 0) k.negate(); k.toArray(n, (v * N + u) * 3); } g.setAttribute('normal', new T.BufferAttribute(n, 3)); }
 function buildLand() {
   const N = GRID + 1, parts = Math.ceil(GRID / 26); chunks = [];
   for (let f = 0; f < 6; f++) for (let a = 0; a < parts; a++) for (let b = 0; b < parts; b++) {
     const u0 = Math.round(a * GRID / parts), v0 = Math.round(b * GRID / parts), w = Math.max(Math.round((a + 1) * GRID / parts) - u0, Math.round((b + 1) * GRID / parts) - v0), h = (u, v) => CH[f * N * N + v * N + u];
-    const uu = Math.min(u0, GRID - w), vv = Math.min(v0, GRID - w), m = new T.Mesh(patch(f, GRID, uu, vv, w, (u, v) => RAD + h(u, v), (u, v, k) => tint(h(u, v), k).multiplyScalar((u * 7 + v * 13) % 5 > 2 ? 1 : .96)), landM); m.receiveShadow = true; m.castShadow = !LOW; earth.add(m); m.geometry.computeBoundingSphere(); m.userData.n = m.geometry.boundingSphere.center.clone().normalize(); chunks.push(m);
+    const uu = Math.min(u0, GRID - w), vv = Math.min(v0, GRID - w), m = new T.Mesh(patch(f, GRID, uu, vv, w, (u, v) => RAD + h(u, v), (u, v, k) => tint(h(u, v), k)), landM); m.receiveShadow = true; m.castShadow = !LOW; smooth(m.geometry, f, uu, vv, w); earth.add(m); m.geometry.computeBoundingSphere(); m.userData.n = m.geometry.boundingSphere.center.clone().normalize(); chunks.push(m);
   }
 }
 // ---------- Wasser: ein einziger Spiegel rund um die Kugel, der als Ganzes sinkt
-const seaU = { t: { value: 0 }, r: { value: 1 } }, seaM = new T.MeshStandardMaterial({ color: '#1aa0dc', transparent: true, opacity: .8, roughness: .2, metalness: .1, flatShading: true, side: T.DoubleSide });
-seaM.onBeforeCompile = s => { s.uniforms.t = seaU.t; s.uniforms.r = seaU.r; s.vertexShader = 'uniform float t;uniform float r;\n' + s.vertexShader.replace('#include <begin_vertex>', 'vec3 wp=position*r;vec3 transformed=position*(r+.06*sin(wp.x*.6+t*1.4)+.06*sin(wp.z*.7-t*1.1+wp.y*.5));'); };
+const seaU = { t: U.uT, r: { set value(v) { U.uR.value = RAD; U.uLevel.value = v - RAD; } } };
 let seas = [];
-function buildSea() { const n = Math.round(GRID * (LOW ? .5 : .7) / 3) * 3, w = n / 3; seas = []; for (let f = 0; f < 6; f++) for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++) { const m = new T.Mesh(patch(f, n, a * w, b * w, w, () => 1), seaM); m.frustumCulled = false; m.receiveShadow = true; m.geometry.computeBoundingSphere(); m.userData.n = m.geometry.boundingSphere.center.clone().normalize(); earth.add(m); seas.push(m); } }
+function buildSea() { const n = Math.round(GRID * (LOW ? .5 : .7) / 3) * 3, w = n / 3; seas = []; for (let f = 0; f < 6; f++) for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++) { const m = new T.Mesh(patch(f, n, a * w, b * w, w, () => 1), seaM), g = m.geometry.attributes.position, d = new Float32Array(g.count); for (let i = 0; i < d.length; i++) d[i] = ground(g.getX(i), g.getY(i), g.getZ(i)); m.geometry.setAttribute('ground', new T.BufferAttribute(d, 1)); m.frustumCulled = false; m.renderOrder = 2; m.geometry.computeBoundingSphere(); m.userData.n = m.geometry.boundingSphere.center.clone().normalize(); earth.add(m); seas.push(m); } }
 
 // ---------- Deko (verschwindet, wo gebaut wird)
 let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-const deco = new Map(); // Feld -> [Netz, Nummer, Lage], damit Deko verschwindet, wo gebaut wird
-const geo = o => bake(o).children.find(c => c.material === PAINT).geometry, GONE = new T.Matrix4().makeScale(0, 0, 0);
-function crowd(make, cells, size = () => 1, shade = false, glow = false) { // viele Stück auf einmal zeichnen
-  if (!cells.length) return; const m = new T.InstancedMesh(geo(make()), glow ? GLOW : PAINT, cells.length); m.castShadow = shade; m.receiveShadow = true; m.frustumCulled = false; earth.add(m);
-  cells.forEach((c, k) => { const q = basis(c, rnd() * 4 | 0, HG[c], new T.Matrix4()), z = size(c); q.scale(V(z, z, z)); m.setMatrixAt(k, q); deco.set(c, [m, k, q]); });
+const deco = new Map(); let crowds = []; // Feld -> Deko-Stück, damit es verschwindet, wo gebaut wird
+// Viele gleiche Stücke auf einmal zeichnen: nah mit allen Ecken und Schatten, fern einfacher, hinter dem Horizont gar nicht
+function crowd(make, cells, size = () => 1, shade = false, glow = false) {
+  if (!cells.length) return; const k = crowds.length, [hi, lo] = [true, false].map(d => { detail.hi = d; Mo.reseed(7 + k); const m = new T.InstancedMesh(geoOf(make()), glow ? GLOW : PAINT, cells.length); m.castShadow = shade && d; m.receiveShadow = true; m.frustumCulled = false; m.count = 0; earth.add(m); return m; }); detail.hi = true;
+  crowds.push({ hi, lo, l: cells.map(c => { const q = basis(c, rnd() * 4 | 0, HG[c], new T.Matrix4()), z = size(c), e = { n: up(c), q, gone: false }; q.scale(V(z, z, z)); deco.set(c, e); return e; }) });
 }
-const GLOW = new T.MeshStandardMaterial({ vertexColors: true, roughness: .6, emissive: '#5fe8ff', emissiveIntensity: .35 });
-const palm = () => { const g = group(); for (let i = 0; i < 5; i++) { const c = cyl(.17 - i * .015, .2 - i * .015, 1, M.wood, i * i * .05, .5 + i * .95, 0, 7); c.rotation.z = -i * .07; g.add(c); } for (let i = 0; i < 7; i++) { const l = new T.Mesh(new T.ConeGeometry(.42, 2.7, 4), M.leaf); l.scale.z = .22; l.castShadow = true; const a = i / 7 * 6.28; l.position.set(.8 + Math.cos(a) * 1.1, 4.85, Math.sin(a) * 1.1); l.rotation.set(0, -a, -1.95, 'YXZ'); g.add(l); } g.add(ball(.19, M.wood, .75, 4.6, .2), ball(.17, M.wood, 1, 4.6, -.1)); return g; };
-const umbrella = () => { const g = group(cyl(.05, .05, 2.5, M.white, 0, 1.25)); for (let i = 0; i < 8; i++) { const s = new T.Mesh(new T.ConeGeometry(1.7, .7, 3, 1, true, i * Math.PI / 4, Math.PI / 4), i % 2 ? M.white : M.coral); s.material.side = T.DoubleSide; s.position.y = 2.5; s.castShadow = true; g.add(s); } g.add(box(.9, .12, 2, M.yellow, 1.1, .2, 0)); return g; };
-const coral = () => { const g = group(), m = M.now; for (let i = 0; i < 5; i++) { const c = cyl(.05, .13, .6 + rnd(), m, (rnd() - .5) * .9, .4, (rnd() - .5) * .9, 6); c.rotation.set((rnd() - .5) * .9, 0, (rnd() - .5) * .9); g.add(c); } return g; };
-const rock = () => { const r = ball(.5 + rnd() * .6, M.rock, 0, .2); r.scale.y = .7; return group(r); };
-const star = () => { const g = group(); for (let i = 0; i < 5; i++) { const c = new T.Mesh(new T.ConeGeometry(.12, .5, 4), M.coral); c.position.set(Math.cos(i * 1.257) * .22, .07, Math.sin(i * 1.257) * .22); c.rotation.set(0, -i * 1.257, -Math.PI / 2, 'YXZ'); g.add(c); } return g; };
-const nearStart = i => { const s = dist(i, START); return s < 7 || dist(i, OFFICE) < 7; };
+let decoAt = '';
+function drawDeco() { const far = !playing || globe, key = far ? 'f' : P.c + '', n = Math.cos((LOW ? 16 : 32) / RAD), c = Math.cos(Math.min(1.5, 90 / RAD)); if (key === decoAt) return; decoAt = key; for (const g of crowds) { g.hi.count = g.lo.count = 0; for (const e of g.l) { const d = far ? .99 * c + .01 * n : e.n.dot(P.n); if (e.gone || d < c) continue; const m = d > n ? g.hi : g.lo; m.setMatrixAt(m.count++, e.q); } g.hi.instanceMatrix.needsUpdate = g.lo.instanceMatrix.needsUpdate = true; } }
 const ring = (m, a) => { const d = V(Math.sin(m / RAD) * Math.cos(a), Math.cos(m / RAD), Math.sin(m / RAD) * Math.sin(a)); return cellAt(d.x, d.y, d.z); };
-const wreck = () => { const hull = group(); for (let i = 0; i < 9; i++) { const w = 2.6 * Math.sin((i + 1) / 10 * Math.PI) ** .6; for (const s of [-1, 1]) { const b = box(.22, 2.4, .5, M.wood, s * w / 2, 1, i * 1.05 - 4.2); b.rotation.z = -s * .28; hull.add(b); } } hull.add(box(.3, .3, 10, M.wood, 0, .15), cyl(.14, .18, 5.5, M.wood, .3, 2.6, 0), box(2.6, 1.5, .08, M.white, .3, 3.9, .1)); hull.rotation.z = .2; return group(hull); };
-const whale = () => { const w = group(); for (let i = 0; i < 8; i++) { const t = new T.Mesh(new T.TorusGeometry(1.5 - Math.abs(i - 2) * .17, .1, 5, 10, Math.PI), M.bone); t.position.z = i * .9 - 3; t.castShadow = true; w.add(t); } w.add(box(.3, .25, 8, M.bone, 0, 1.5, .4), ball(1.1, M.bone, 0, .7, -4.3)); return w; };
-const ruin = () => { const g = group(box(2.6, .3, 2.6, M.bone, 0, .1)); for (const [x, z, h] of [[-.9, -.9, 3.4], [.9, -.9, 2.1], [-.9, .9, 1.2], [.9, .9, 3.4]]) g.add(cyl(.24, .28, h, M.bone, x, .2 + h / 2, z, 8), box(.7, .2, .7, M.bone, x, .25 + h, z)); g.add(box(2.6, .35, .7, M.bone, 0, 3.9, 0)); return g; };
-const house = () => { const g = group(box(2.4, 2, 2, M.bone, 0, 1), box(.7, 1.2, .1, M.ink, 0, .6, 1), box(.5, .5, .1, M.ink, .75, 1.3, 1)), t = new T.Mesh(new T.ConeGeometry(1.9, 1.1, 4), M.teal); t.position.y = 2.5; t.rotation.y = Math.PI / 4; g.add(t); return g; };
-const lamp = () => { const g = group(); for (let i = 0; i < 4; i++) { const h = .7 + i * .35, x = Math.cos(i * 1.7) * .4, z = Math.sin(i * 1.7) * .4; g.add(cyl(.04, .07, h, M.teal, x, h / 2, z, 5), ball(.17, i % 2 ? M.glow1 : M.glow2, x, h, z)); } return g; };
-const plug = () => { const t = new T.Mesh(new T.TorusGeometry(.5, .12, 6, 14), M.steel); t.position.y = 1.2; return group(cyl(2.3, 2.5, .5, M.steel, 0, .25, 0, 24), cyl(1.9, 1.9, .7, M.ink, 0, .45, 0, 24), t); };
 function buildDeco() { // je tiefer, desto seltsamer
-  deco.clear(); seed = 7; const l = { palm: [], star: [], rock: [], coral0: [], coral1: [], coral2: [], ruin: [], house: [], lamp: [], wreck: [], whale: [] };
-  for (let i = 0; i < CELLS; i++) { const r = rnd(), h = -HG[i] / DEPTH; if (dist(i, START) < 7 || dist(i, OFFICE) < 7) continue; if (H[i] > 0) { if (r < .05) l.palm.push(i); else if (r < .065) l.rock.push(i); else if (r < .085) l.star.push(i); } else if (r < .003) l.rock.push(i); else if (h > .06 && h < .32) { if (r < .02) l['coral' + i % 3].push(i); } else if (h > .5 && h < .74) { if (r < .006) l.ruin.push(i); else if (r < .01) l.house.push(i); } else if (h > .74) { if (r < .02) l.lamp.push(i); } if (r > .9988 && h > .28 && h < .52) l.wreck.push(i); if (r > .9996 && h > .2 && h < .9 && r < .9998) l.whale.push(i); }
-  const any = a => () => a + rnd() * .5; crowd(palm, l.palm, any(.8), true); crowd(star, l.star); crowd(rock, l.rock, any(.7)); M.now = M.coral; for (const k of [0, 1, 2]) { M.now = [M.coral, M.pink, M.yellow][k]; crowd(coral, l['coral' + k], any(.9)); } crowd(ruin, l.ruin, any(1), true); crowd(house, l.house, any(1), true); crowd(lamp, l.lamp, any(1), false, true); crowd(wreck, l.wreck, any(.9), true); crowd(whale, l.whale, any(.9), true); crowd(plug, [ring(RAD * Math.PI - .5, 0)], () => 1, true);
-  for (const [u, v, d] of [[-5, -2, 1], [-6, 2, 0]]) { const o = bake(umbrella()); place(o, at(2, GRID / 2 + u, GRID / 2 + v), d); earth.add(o); }
+  deco.clear(); crowds = []; decoAt = ''; seed = 7; const l = { palm: [], bush: [], star: [], rock: [], coral0: [], coral1: [], coral2: [], ruin: [], house: [], lamp: [], wreck: [], whale: [] };
+  for (let i = 0; i < CELLS; i++) { const r = rnd(), h = -HG[i] / DEPTH; if (dist(i, START) < 7 || dist(i, OFFICE) < 7) continue; if (H[i] > 0) { if (r < .05) l.palm.push(i); else if (r < .065) l.rock.push(i); else if (r < .085) l.star.push(i); else if (r < .125) l.bush.push(i); } else if (r < .003) l.rock.push(i); else if (h > .06 && h < .32) { if (r < .02) l['coral' + i % 3].push(i); } else if (h > .5 && h < .74) { if (r < .006) l.ruin.push(i); else if (r < .01) l.house.push(i); } else if (h > .74) { if (r < .02) l.lamp.push(i); } if (r > .9988 && h > .28 && h < .52) l.wreck.push(i); if (r > .9996 && h > .2 && h < .9 && r < .9998) l.whale.push(i); }
+  const any = a => () => a + rnd() * .5; crowd(Mo.palm, l.palm, any(.8), true); crowd(Mo.star, l.star); crowd(Mo.rock, l.rock, any(.7)); crowd(Mo.bush, l.bush, any(.8)); for (const k of [0, 1, 2]) crowd(() => Mo.coral([M.coral, M.pink, M.yellow][k]), l['coral' + k], any(.9)); crowd(Mo.ruin, l.ruin, any(1), true); crowd(Mo.house, l.house, any(1), true); crowd(Mo.lamp, l.lamp, any(1), false, true); crowd(Mo.wreck, l.wreck, any(.9), true); crowd(Mo.whale, l.whale, any(.9), true); crowd(Mo.plug, [ring(RAD * Math.PI - .5, 0)], () => 1, true);
+  for (const [u, v, d] of [[-5, -2, 1], [-6, 2, 0]]) { const o = bake(Mo.umbrella()); place(o, at(2, GRID / 2 + u, GRID / 2 + v), d); earth.add(o); }
 }
-const float = [], duck = () => { const b = ball(.5, M.yellow, 0, .25); b.scale.set(1, .75, 1.25); const k = new T.Mesh(new T.ConeGeometry(.12, .3, 6), M.coral); k.rotation.x = -Math.PI / 2; k.position.set(0, .82, -.75); return group(b, ball(.32, M.yellow, 0, .8, -.4), k, ball(.05, M.ink, .17, .9, -.64), ball(.05, M.ink, -.17, .9, -.64)); };
+const float = [];
 function buildFloat() {
 float.length = 0; for (let i = 0, k = 0; k < 60 && i < 900; i++) { // treibt auf dem Wasser und bleibt liegen, wenn es weg ist
   const c = ring(k < 22 ? 30 + rnd() * 22 : 45 + rnd() * (RAD * 2.2), rnd() * 6.28); if (H[c] > -.9) continue; const t = k++ % 5; let o;
-  if (k % 30 === 3) { o = duck(); o.scale.setScalar(1.5); } else if (t < 2) { o = barrel([M.blue, M.yellow, M.coral][k % 3], -.45); o.rotation.z = 1.45; } else if (t === 2) o = planks(.9, .9, .1, 3, .8, k); else o = planks(1.1 + rnd(), 2.4, 0, 3, .12, k);
+  if (k % 30 === 3) { o = Mo.duck(); o.scale.setScalar(1.5); } else if (t < 2) { o = barrel([M.blue, M.rustY, M.red][k % 3], -.43); o.rotation.z = 1.45; } else if (t === 2) { o = Mo.crate(); o.scale.setScalar(1.4); o.position.y = -.3; } else o = planks(1.1 + rnd(), 2.4, 0, 3, .12, k);
   const g = bake(group(o)); place(g, c, k % 4, 0); earth.add(g); float.push({ g, c, p: rnd() * 6, q: g.quaternion.clone(), h: 0 });
 }
 }
@@ -140,23 +109,11 @@ let sky = group();
 function buildSky() {
   sky = group(); earth.add(sky); { const cm = new T.MeshStandardMaterial({ color: '#ffffff', emissive: '#bfe3f5', emissiveIntensity: .5, roughness: 1, fog: false }); for (let i = 0; i < 60; i++) { const c = group(), n = 3 + rnd() * 3 | 0; for (let k = 0; k < n; k++) { const b = new T.Mesh(new T.IcosahedronGeometry(2.6 + rnd() * 1.6 - Math.abs(k - n / 2) * .4, 2), cm); b.position.set((k - n / 2) * 3.2, rnd(), rnd() * 2); b.scale.y = .6; c.add(b); } const g = Math.acos(1 - 2 * (i + .5) / 60), a = i * 2.4; c.position.setFromSphericalCoords(RAD + 24 + rnd() * 14, g, a); c.quaternion.setFromUnitVectors(V(0, 1, 0), c.position.clone().normalize()); sky.add(c); } }
 }
-const gulls = [0, 1, 2, 3].map(i => { const l = box(.9, .05, .3, M.white, -.45), r = box(.9, .05, .3, M.white, .45), L = group(l), Q = group(r), b = ball(.2, M.white); b.scale.z = 2; const g = group(L, Q, b); scene.add(g); return { g, L, Q, i }; });
+const gulls = [0, 1, 2, 3].map(i => { const g = bake(Mo.gull()), { L, Q } = g.userData; bake(L); bake(Q); scene.add(g); return { g, L, Q, i }; });
 const stars = new T.Points(new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute(Array.from({ length: 900 }, () => V(rnd() - .5, rnd() - .5, rnd() - .5).normalize().multiplyScalar(1600).toArray()).flat(), 3)), new T.PointsMaterial({ color: '#fff3d6', size: 2.2, sizeAttenuation: false, fog: false })); stars.frustumCulled = false; scene.add(stars);
 
-function label(text, bg, fg, w = 512, h = 128, size = 84) { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); if (bg) { g.fillStyle = bg; g.fillRect(0, 0, w, h); } g.fillStyle = fg; g.font = `${size}px "Lilita One",sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; if (!bg) { g.lineWidth = 14; g.strokeStyle = '#0b3a46'; g.lineJoin = 'round'; g.strokeText(text, w / 2, h / 2, w - 20); } g.fillText(text, w / 2, h / 2 + 4, w - 20); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t; }
-function office() { // Bretterbude, die das Wasser kauft
-  const g = group(planks(6, 6, .2, 12, .3)), flag = box(.05, .9, 1.5, M.coral, 0, 7.2, .8); g.add(cyl(.07, .09, 3.4, WOODS[0], 0, 6, 0), flag);
-  for (let r = 0; r < 4; r++) {
-    const q = group(); for (let i = 0; i < 5; i++) { const b = box(5 + (i * 3 % 4) * .12, .5, .16, wood(i + r * 2), (i % 2 - .5) * .1, .65 + i * .53, 2.45); b.rotation.z = ((i * 7 + r) % 5 - 2) * .006; q.add(b); }
-    q.add(cyl(.17, .2, 3.3, WOODS[1], 2.55, 1.8, 2.55, 8), cyl(.24, .24, .3, ROPE, 2.55, 2.9, 2.55, 8));
-    for (let k = 0; k < 3; k++) for (let i = 0; i < 9 - k * 2; i++) { const l = new T.Mesh(new T.ConeGeometry(.5, 1.9, 5), k % 2 ? M.leaf : M.leaf2); l.scale.z = .25; l.castShadow = true; l.position.set((i - (8 - k * 2) / 2) * .72, 3.15 + k * .62, 3 - k * .85); l.rotation.x = Math.PI + .95; q.add(l); }
-    const sign = new T.Mesh(new T.PlaneGeometry(4.3, 1), new T.MeshStandardMaterial({ map: label('AUSLEERSTATION', '#f3dfb4', '#7a3f1d'), roughness: 1 })); sign.position.set(0, 1.75, 2.62); sign.rotation.z = r % 2 ? .025 : -.02; q.add(box(4.5, 1.2, .1, WOODS[3], 0, 1.75, 2.55), sign);
-    q.rotation.y = r * Math.PI / 2; g.add(q);
-  }
-  const roof = new T.Mesh(new T.ConeGeometry(4.3, 2, 4), M.leaf); roof.position.y = 4; roof.rotation.y = Math.PI / 4; roof.castShadow = true; g.add(roof);
-  bake(g); place(g, OFFICE, 2); earth.add(g); return g;
-}
-let kiosk, signs = false; document.fonts?.load('80px "Lilita One"').then(() => { signs = true; if (kiosk) { earth.remove(kiosk); kiosk = office(); } }).catch(() => {});
+const label = Mo.label, office = () => { const g = place(Mo.office(), OFFICE, 2); earth.add(g); return g; }; // Bretterbude, die das Wasser kauft
+let kiosk; document.fonts?.load('80px "Lilita One"').then(() => { Mo.freshSigns(); }).catch(() => {});
 let built = 0;
 function buildPlanet(crew) {
   if (sizeOf(crew) === built) return false; built = sizeOf(crew); if (GRID !== built) loadGrid(crew);
@@ -166,34 +123,34 @@ function buildPlanet(crew) {
 
 // ---------- Gebäude
 const waterColor = v => v <= 0 ? '#e8eef0' : v < 1.1 ? '#5f9a72' : v < 1.35 ? '#2fa8ea' : v < 1.65 ? '#9fe6ff' : v < 2 ? '#d8f6ff' : v < 2.6 ? '#ff9a3c' : '#ffd84d'; // trüb, gefiltert, entsalzt, Sprudel, Limo, Flasche
-const arrow = (m, y = .1) => { const a = new T.Mesh(new T.ConeGeometry(.32, .7, 3), m); a.rotation.x = -Math.PI / 2; a.scale.set(1.4, 1.4, .3); a.position.y = y; return a; };
-const MAKE = { // Ausgang zeigt nach -z, Eingang liegt bei +z
-  pump() { const r = cyl(.5, .5, 1.25, M.coral, 0, .95, 0, 16); r.rotation.z = Math.PI / 2; const g = group(deck(1), r), spin = group(); for (const x of [-.45, .45]) { const o = cyl(.54, .54, .1, M.ink, x, .95, 0, 16); o.rotation.z = Math.PI / 2; g.add(o); } const wheel = new T.Mesh(new T.TorusGeometry(.4, .07, 8, 18), M.yellow); wheel.rotation.y = Math.PI / 2; spin.add(wheel, box(.07, .78, .1, M.yellow), box(.07, .1, .78, M.yellow)); spin.position.set(.74, .95, 0); g.add(spin, cyl(.05, .07, 1.3, WOODS[0], -.2, 2, 0, 8)); const sail = group(); for (let i = 0; i < 4; i++) { const b = box(.3, .78, .04, i % 2 ? M.white : M.coral, 0, .48, 0); const q = group(b); q.rotation.z = i * Math.PI / 2; sail.add(q); } sail.position.set(-.2, 2.6, .12); g.add(sail); g.userData.spin = spin; g.userData.sail = sail; return g; },
-  filter() { const g = group(deck(2), cyl(.62, .62, 1.5, M.glass, 0, 1.1, 0, 18), cyl(.56, .56, .34, M.yellow, 0, .58, 0, 18), cyl(.56, .56, .34, M.rock, 0, .96, 0, 18), cyl(.56, .56, .3, M.ink, 0, 1.3, 0, 18), cyl(.68, .6, .22, WOODS[0], 0, 1.92, 0, 12)); for (const [x, z] of [[-.66, 0], [.66, 0]]) g.add(box(.1, 1.7, .2, WOODS[1], x, 1.1, z)); g.add(cyl(.66, .66, .08, ROPE, 0, 1.55, 0, 18)); return g; },
-  desal() { const a = barrel(M.blue, .3), b = barrel(M.pink, .3); a.position.set(-.42, 0, .1); b.position.set(.42, 0, .1); const pan = cyl(.8, .55, .3, M.steel, 0, 1.42, .05, 16), salt = ball(.5, M.white, 0, 1.5, .05); salt.scale.y = .55; return group(deck(3), a, b, pan, salt); },
-  fizz() { const g = group(deck(6), cyl(.6, .7, 1.3, M.teal, 0, .95, 0, 16), cyl(.62, .62, .1, M.white, 0, 1.2, 0, 16), ball(.58, M.glass, 0, 1.75, 0)); for (let i = 0; i < 7; i++) g.add(ball(.08 + i % 3 * .03, M.white, Math.cos(i * 2.1) * .3, 1.55 + i * .1, Math.sin(i * 2.1) * .3)); return g; },
-  lemo() { const g = group(deck(7), barrel(M.yellow, .3), cyl(.62, .42, .5, M.glass, 0, 1.45, 0, 16), cyl(.52, .4, .3, M.orange, 0, 1.4, 0, 16)), s = cyl(.05, .05, 1.3, M.coral, .2, 2, 0, 8); s.rotation.z = -.3; const z = cyl(.34, .34, .07, M.yellow, -.5, 1.8, 0, 14); z.rotation.x = Math.PI / 2; const w = cyl(.25, .25, .09, M.white, -.5, 1.8, 0, 14); w.rotation.x = Math.PI / 2; g.add(s, z, w); return g; },
-  bottle() { const g = group(deck(4), planks(1.5, 1.2, .95, 4, .12, 2), box(1.4, .55, 1.05, WOODS[1], 0, .62)); for (const x of [-.45, 0, .45]) g.add(cyl(.15, .15, .5, M.glass, x, 1.27, 0, 12), cyl(.12, .12, .34, M.blue, x, 1.2, 0, 12), cyl(.06, .1, .18, M.coral, x, 1.6, 0, 8)); for (const x of [-.8, .8]) g.add(box(.1, 1.9, .1, WOODS[3], x, 1.2, 0)); const c = box(1.9, .05, 1.2, M.coral, 0, 2.15, 0); c.rotation.x = .12; g.add(c); return g; },
-};
-for (const k of ['filter', 'desal', 'fizz', 'lemo', 'bottle']) { const f = MAKE[k]; MAKE[k] = () => { const g = f(), i = cyl(.24, .24, .4, M.ink, 0, .45, .9), o = cyl(.3, .3, .4, M.coral, 0, .45, -.9); i.rotation.x = o.rotation.x = Math.PI / 2; const a = arrow(M.coral, 2.35); g.add(i, o, a); return g; }; }
-MAKE.station = () => { const t = cyl(1, .28, .8, M.coral, 0, 1.9, 0, 18), s = new T.Mesh(new T.PlaneGeometry(1.5, .42), new T.MeshStandardMaterial({ map: label('AUSLEEREN', '#f3dfb4', '#7a3f1d') })); s.position.set(0, .75, .94); return group(deck(5), barrel(M.blue, .3), box(1.6, .5, .08, WOODS[3], 0, .75, .88), s, t, cyl(.95, .95, .05, M.teal, 0, 2.2, 0, 18), cyl(.04, .04, 1.6, WOODS[0], .8, 2, -.8), box(.05, .4, .7, M.yellow, .8, 2.7, -.45)); };
-MAKE.pipe = () => { const a = cyl(.3, .3, 1.5, M.steel, -.3, .5, 0), b = cyl(.3, .3, 1.1, M.steel, .45, .9, 0); a.rotation.z = Math.PI / 2; return group(a, b, ball(.42, M.steel, .45, .5, 0), cyl(.38, .38, .16, M.ink, .45, 1.4, 0)); };
-MAKE.belt = () => group(box(1.5, .16, 2, WOODS[0], 0, .5), box(1.1, .1, 2, M.ink, 0, .58), arrow(M.yellow, .7), box(1.4, .42, .2, WOODS[3], 0, .2), box(.6, .5, .6, M.yellow, 0, .9, .5));
-MAKE.hammer = () => { const h = cyl(.09, .11, 1.9, WOODS[1], 0, .9), k = box(1, .45, .45, M.steel, 0, 1.75); const g = group(h, k); g.rotation.z = -.5; return group(g); };
-const strawModel = t => { const c = [[M.coral, .03], [M.pink, .04], [M.yellow, .065], [M.leaf, .08], [M.coral, .12], [M.steel, .18], [M.ink, .14]][t], g = group(); for (let i = 0; i < 9; i++) g.add(cyl(c[1], c[1], .2, i % 2 ? M.white : c[0], 0, i * .2 - 1.3, 0, 12)); const b = cyl(c[1], c[1], .45, c[0], 0, .5, .18, 12); b.rotation.x = 1; g.add(b); if (t === 6) { const r = new T.Mesh(new T.TorusGeometry(.32, .07, 8, 20), M.coral); r.position.y = -1.5; g.add(r, ball(.25, M.ink, 0, -1.5, 0)); } return g; };
-const pailModel = t => { const m = [M.yellow, M.yellow, M.steel, M.blue, M.white, M.coral][t], g = group(); if (t < 3) { const b = cyl(.5, .36, .8, m, 0, .4, 0, 18), r = new T.Mesh(new T.TorusGeometry(.5, .045, 6, 20), M.ink), h = new T.Mesh(new T.TorusGeometry(.5, .03, 6, 16, Math.PI), M.ink); r.rotation.x = Math.PI / 2; r.position.y = .8; h.position.y = .8; g.add(b, r, h, cyl(.45, .45, .04, M.teal, 0, .78, 0, 18)); } else { g.add(t === 3 ? cyl(.6, .5, 1, m, 0, .8, 0, 18) : box(1.1, .7, 1.8, m, 0, .75), t === 3 ? cyl(.54, .54, .04, M.teal, 0, 1.29, 0, 18) : box(.95, .05, 1.6, M.teal, 0, 1.1)); for (const x of [-.6, .6]) for (const z of t === 3 ? [0] : [-.6, .6]) { const w = cyl(.28, .28, .14, M.ink, x, .28, z, 14); w.rotation.z = Math.PI / 2; g.add(w); } } return g; };
+const { MAKE, MOVE, arrow, strawModel, pailModel } = Mo;
+
 // Bildchen fürs Inventar: die echten Modelle, einmal fotografiert
 const ICON = {};
 function icons() { try {
-  const r = new T.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true }); r.setSize(112, 112); const s = new T.Scene(), c = new T.PerspectiveCamera(28, 1, .1, 50); s.add(new T.HemisphereLight('#ffffff', '#e0b070', 2.4)); const l = new T.DirectionalLight('#ffffff', 2.6); l.position.set(3, 6, 4); s.add(l);
+  const r = new T.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true }); r.setSize(112, 112); const s = new T.Scene(), c = new T.PerspectiveCamera(28, 1, .1, 50); s.add(new T.HemisphereLight('#ffffff', '#e0b070', 2.2)); const l = new T.DirectionalLight('#fff0d0', 3); l.position.set(3, 6, 4); s.add(l);
   const shot = (k, g) => { s.add(g); const b = new T.Box3().setFromObject(g), m = b.getCenter(V()), d = b.getSize(V()).length() * 1.12; c.position.set(m.x + d * 1.15, m.y + d * .9, m.z + d * 1.45); c.lookAt(m); r.render(s, c); ICON[k] = r.domElement.toDataURL(); s.remove(g); };
-  for (const k of [...Object.keys(BUILD), 'hammer']) shot(k, MAKE[k]()); STRAWS.forEach((_, t) => { const g = strawModel(t); g.rotation.z = .6; shot('straw' + t, group(g)); }); for (let t = 1; t < PAILS.length; t++) shot('pail' + t, pailModel(t)); r.dispose(); r.forceContextLoss();
+  for (const k of [...Object.keys(BUILD), 'hammer']) shot(k, bake(MAKE[k]())); STRAWS.forEach((_, t) => { const g = strawModel(t); g.rotation.z = .6; shot('straw' + t, group(g)); }); for (let t = 1; t < PAILS.length; t++) shot('pail' + t, pailModel(t)); r.dispose(); r.forceContextLoss();
 } catch (e) { console.warn('Keine Bildchen', e); } }
 
 const inst = (g, m, n) => { const o = new T.InstancedMesh(g, m, n); o.count = 0; o.castShadow = o.receiveShadow = true; o.frustumCulled = false; o.setColorAt(0, new T.Color()); scene.add(o); return o; };
-const wm = mat('#ffffff', { roughness: .35 }), MAXI = 6000;
-const hubs = inst(new T.IcosahedronGeometry(.36, 1), wm, MAXI), arms = inst(new T.CylinderGeometry(.24, .24, 1, 8), wm, MAXI * 3);
-const belts = inst(new T.BoxGeometry(1.5, .16, 2), mat('#b9824c'), MAXI), chev = inst((() => { const g = new T.ConeGeometry(.34, .6, 3); g.rotateX(-Math.PI / 2); g.scale(1, .12, 1); return g; })(), mat('#ffffff'), MAXI), strap = inst(new T.BoxGeometry(1.1, .18, 2), mat('#4a5a62'), MAXI), legs = inst(new T.BoxGeometry(1.4, .42, .2), mat('#8f5f36'), MAXI), crates = inst(new T.BoxGeometry(.72, .5, .72), mat('#ffffff'), MAXI), hoses = inst(new T.CylinderGeometry(.09, .09, 1, 6), mat('#2f6f8f'), 2400);
+const MAXI = 6000, white = mat('#ffffff'), part = (f, n = MAXI) => { detail.hi = !LOW; const m = inst(geoOf(f()), PAINT, n); detail.hi = true; return m; };
+const hubs = part(Mo.hubPart), arms = part(Mo.armPart, MAXI * 3), belts = part(Mo.beltPart), chev = part(() => group(arrow(white, 0))), crates = part(Mo.crate), hoses = inst(new T.CylinderGeometry(.09, .09, 1, 6), mat('#3f7f74'), 2400);
+// Maschinen: je Sorte ein Satz Netze für nah und fern, alle Stücke auf einmal gezeichnet. Nur nahe Maschinen bewegen sich und werfen Schatten
+const FLEET = {}, grow = (m, n) => { if (n <= m.instanceMatrix.count) return m; const o = inst(m.geometry, m.material, n * 2); o.castShadow = m.castShadow; scene.remove(m); m.dispose(); return o; };
+function fleet(t) {
+  if (FLEET[t]) return FLEET[t]; const sets = [true, false].map(hi => { detail.hi = hi; const g = bake(MAKE[t]()), mv = g.userData, l = [], add = (o, k, far) => { const m = inst(o.geometry, o.material, 16); m.castShadow = far; l.push({ m, k, o: k ? mv[k] : o }); }; for (const o of g.children) if (!Object.values(mv).includes(o)) o.traverse(c => { if (c.isMesh) { c.updateWorldMatrix(true, false); c.matrix.copy(c.matrixWorld); add(c, '', hi); } }); for (const k in mv) { bake(mv[k]); add(mv[k].children.at(-1), k, hi); } return l; }); detail.hi = true;
+  return FLEET[t] = sets;
+}
+// Kommt das Gerät nicht hinterher, wird etwas gröber gezeichnet, nie unter einem Bildpunkt je CSS-Pixel
+let slow = 0; function pace(dt) { slow = Math.max(0, slow + (dt > .03 ? dt : -dt)); const r = R.getPixelRatio(); if (slow > 2 && r > 1) { slow = 0; R.setPixelRatio(Math.max(1, r - .25)); } }
+const NEAR = LOW ? 9 : 22;
+function drawMachines() {
+  for (const t in FLEET) for (const l of FLEET[t]) for (const e of l) e.m.count = 0; const far = !playing || globe, c = Math.cos(Math.min(1.5, 85 / RAD));
+  for (const m of machines.values()) { const d = m.up.dot(P.n); if (!far && d < c) { m.warn.visible = false; continue; } const near = !far && Math.acos(Math.min(1, d)) * RAD < NEAR, s = m.s * SIZE[m.i]; D.matrix.copy(m.m); D.matrix.scale(bx.set(s, s, s)); m.warn.visible = m.bad;
+    for (const e of fleet(m.t)[near ? 0 : 1]) { e.m = grow(e.m, e.m.count + 1); if (e.k) { MOVE[m.t][e.k](e.o, near ? m.run : 0); e.o.updateMatrix(); } e.m.setMatrixAt(e.m.count, X4.multiplyMatrices(D.matrix, e.o.matrix)); e.m.setColorAt(e.m.count++, K.set('#ffffff')); } }
+  for (const t in FLEET) for (const l of FLEET[t]) flushI(...l.map(e => e.m).filter(m => m.count));
+}
 const warnT = label('!', null, '#ff5a4e', 128, 128, 120), machines = new Map(), D = new T.Object3D(), K = new T.Color(), X4 = new T.Matrix4();
 const setM = (m, b, x, y, z, rx, sx, sy, sz, c) => { if (m.count >= m.instanceMatrix.count) return; D.position.set(x, y, z); D.rotation.set(rx, 0, 0); D.scale.set(sx, sy, sz); D.updateMatrix(); m.setMatrixAt(m.count, b ? X4.multiplyMatrices(b, D.matrix) : D.matrix); m.setColorAt(m.count++, K.set(c)); };
 const flushI = (...l) => { for (const m of l) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; } };
@@ -204,21 +161,21 @@ const spot = (i, h) => up(i).multiplyScalar(RAD + h);
 let beltRun = [];
 function drawLayout(l) {
   layout = new Map(l.map(([i, t, d, q, v, s, cap, to = -1]) => [i, { i, t, d, q, v, s, cap, to }]));
-  const all = [hubs, arms, belts, strap, chev, legs]; for (const m of all) m.count = 0; beltRun = [];
-  for (const [i, e] of deco) { const gone = layout.has(i); if (gone === !!e[3]) continue; e[3] = gone; e[0].setMatrixAt(e[1], gone ? GONE : e[2]); e[0].instanceMatrix.needsUpdate = true; }
-  for (const [i, m] of machines) { const b = layout.get(i); if (!b || b.t !== m.t) { scene.remove(m.g); machines.delete(i); } }
+  const all = [hubs, arms, belts, chev]; for (const m of all) m.count = 0; beltRun = [];
+  for (const [i, e] of deco) { const gone = layout.has(i); if (gone !== e.gone) { e.gone = gone; decoAt = ''; } }
+  for (const [i, m] of machines) { const b = layout.get(i); if (!b || b.t !== m.t) { scene.remove(m.warn); m.warn.material.dispose(); machines.delete(i); } }
   for (const b of layout.values()) {
     const i = b.i, z = SIZE[i];
     if (b.t === 'pipe') {
       const c = waterColor(b.q > .001 ? b.v : 0), m = basis(i, 0); setM(hubs, m, 0, .45, 0, 0, 1, 1, 1, c);
       for (let s = 0; s < 4; s++) if (joins(i, s)) { const j = NB[i * 4 + s], h = HG[j], mid = up(i).add(up(j)).normalize(); tube(arms, spot(i, HG[i] + .45), mid.clone().multiplyScalar(RAD + HG[i] + .45), c); if (h < HG[i] - .1) tube(arms, mid.clone().multiplyScalar(RAD + HG[i] + .6), mid.multiplyScalar(RAD + h + .3), c, 1.15); }
     } else if (b.t === 'belt') {
-      const m = basis(i, b.d); setM(belts, m, 0, .5, 0, 0, z, 1, z, b.s === 'end' ? '#c9877f' : '#ffffff'); setM(strap, m, 0, .52, 0, 0, z, 1, z, '#ffffff'); setM(chev, m, 0, .62, 0, 0, 1, 1, 1, '#ffc933'); setM(legs, m, 0, .2, 0, 0, z, 1, 1, '#ffffff');
-      if (b.q > .001) { const j = NB[i * 4 + b.d]; beltRun.push({ a: spot(i, HG[i] + .84), b: spot(j, (isOffice(j) ? HG[i] : HG[j]) + .84), m, c: waterColor(b.v) }); }
+      const m = basis(i, b.d); setM(belts, m, 0, 0, 0, 0, z, 1, z, b.s === 'end' ? '#e08a80' : '#ffffff'); setM(chev, m, 0, .61, 0, 0, 1, 1, 1, '#ffc933');
+      if (b.q > .001) { const j = NB[i * 4 + b.d]; beltRun.push({ a: spot(i, HG[i] + .6), b: spot(j, (isOffice(j) ? HG[i] : HG[j]) + .6), m, c: waterColor(b.v) }); }
     } else {
       let m = machines.get(i);
-      if (!m) { m = { t: b.t, i, g: bake(MAKE[b.t]()), warn: new T.Sprite(new T.SpriteMaterial({ map: warnT })), s: .1 }; m.g.add(m.warn); scene.add(m.g); machines.set(i, m); }
-      place(m.g, i, b.d); m.b = b; m.warn.visible = !['ok', 'full', 'slow'].includes(b.s);
+      if (!m) { m = { t: b.t, i, m: new T.Matrix4(), up: up(i), run: i * 1.7 % 60, warn: new T.Sprite(new T.SpriteMaterial({ map: warnT })), s: .1 }; scene.add(m.warn); machines.set(i, m); }
+      basis(i, b.d, HG[i], m.m); m.b = b; m.bad = !['ok', 'full', 'slow'].includes(b.s);
     }
   }
   flushI(...all);
@@ -233,15 +190,11 @@ function drawHoses(now) {
 const STATE = { ok: 'Läuft', full: 'Voll ausgelastet', slow: 'Läuft gebremst, dahinter ist zu wenig Platz', dry: 'Trocken. Setz sie näher ans Wasser oder kauf längere Schläuche', nopipe: 'Kein Abfluss. Leg ein Rohr zur Ausleerstation', blocked: 'Staut sich. Das Wasser kommt nirgends an', pipecap: 'Rohrnetz ist voll. Bau ein zweites Netz oder dickere Rohre', nobelt: 'Kein Band bis zur Ausleerstation', noinput: 'Es kommt kein Wasser an', dirty: 'Hier fehlt die Stufe davor', end: 'Endet im Nichts. Muss bis zur Ausleerstation führen' };
 
 // ---------- Mitspieler
-const avatars = new Map(), SHIRT = ['#ff5a4e', '#ffc933', '#3fa65a', '#9a5cb0', '#ff9db0', '#12a5b8', '#ffffff', '#f08a24'];
-function avatar(id, name) {
-  const s = mat(SHIRT[id % 8]), skin = mat('#e9b48a'), g = group(cyl(.3, .36, .8, s, 0, .85), ball(.3, skin, 0, 1.5), cyl(.52, .52, .05, M.yellow, 0, 1.68), cyl(.26, .3, .22, M.yellow, 0, 1.8), box(.16, .5, .2, skin, -.16, .25), box(.16, .5, .2, skin, .16, .25));
-  const st = cyl(.05, .05, .9, M.coral, .1, 1.3, -.55); st.rotation.x = -1; const tag = new T.Sprite(new T.SpriteMaterial({ map: label(name, null, '#ffffff'), depthTest: false })); tag.scale.set(2, .5, 1); tag.position.y = 2.4; g.add(st, tag); scene.add(g);
-  return { g, st, to: null, name };
-}
+const avatars = new Map();
+function avatar(id, name) { const a = Mo.avatar(id, name); scene.add(a.g); return { ...a, st: new T.Object3D(), to: null, name }; } // st: hier hing früher der Strohhalm, pose() macht das jetzt
 function syncPeers(list) {
   peers = list; const seen = new Set();
-  for (const [id, name, p, f, straw, use] of list) { if (id === me || !p) continue; seen.add(id); let a = avatars.get(id); if (!a) avatars.set(id, a = avatar(id, name)); const fresh = !a.to; a.to = { p: V(...p), f: V(...f), straw, use }; if (fresh) a.g.position.copy(a.to.p); }
+  for (const [id, name, p, f, straw, use, mouth, full, pail] of list) { if (id === me || !p) continue; seen.add(id); let a = avatars.get(id); if (!a) avatars.set(id, a = avatar(id, name)); const fresh = !a.to; a.to = { p: V(...p), f: V(...f), straw, use, mouth, full, pail }; if (fresh) a.g.position.copy(a.to.p); }
   for (const [id, a] of avatars) if (!seen.has(id)) { scene.remove(a.g); avatars.delete(id); }
 }
 
@@ -252,8 +205,8 @@ function holdTool(k) {
   if (k === 'straw') { g = strawModel(G.straw); g.scale.setScalar(.4); g.position.set(.3, -.27, -.55); g.rotation.set(1.05, .25, .1); }
   else if (k === 'pail' && G.pail) { g = pailModel(G.pail); g.scale.setScalar(G.pail < 3 ? .42 : .36); g.position.set(.42, -.62, -.95); g.rotation.set(.25, .3, 0); }
   else if (k === 'hammer') { g = MAKE.hammer(); g.scale.setScalar(.3); g.position.set(.4, -.55, -.8); g.rotation.y = 1.2; }
-  else if (BUILD[k] && G.inv[k] > 0) { g = MAKE[k](); g.scale.setScalar(.15); g.position.set(.42, -.42, -.85); g.rotation.y = .5; }
-  if (g) { g.traverse(o => { o.castShadow = o.receiveShadow = false; }); hand.add(g); }
+  else if (BUILD[k] && G.inv[k] > 0) { g = MAKE[k](); g.scale.setScalar(.15); g.position.set(.42, -.46, -.9); g.rotation.y = .5; }
+  if (g) { bake(g); g.traverse(o => { o.castShadow = o.receiveShadow = false; }); hand.add(g); }
 }
 const drops = inst(new T.IcosahedronGeometry(.045, 0), mat('#4fdcef', { roughness: .2 }), 60); drops.castShadow = false;
 
@@ -475,10 +428,10 @@ function move(dt) {
 }
 const view = new T.Matrix4(), tilt = new T.Quaternion(), aspect = () => innerWidth / innerHeight;
 function camera(dt) {
-  const far = !playing || globe; stars.visible = far; scene.fog = far ? null : fog; scene.background.copy(far ? SPACE : SKY); hand.visible = !far; if (cam.near !== (far ? 5 : .05)) { cam.near = far ? 5 : .05; cam.updateProjectionMatrix(); } { const c = Math.cos(Math.min(1.5, 75 / RAD + .2)); for (const m of chunks) m.visible = far || m.userData.n.dot(P.n) > c; for (const m of seas) m.visible = LEVEL > -DEPTH + .01 && (far || m.userData.n.dot(P.n) > Math.cos(1.05)); }
-  if (far) { if (!playing) { const a = T0 * .07 + .5; GV.set(Math.cos(a) * .75, .72, Math.sin(a) * .75).normalize(); } const d = RAD * (aspect() < 1 ? 5 : 3); cam.position.copy(GV).multiplyScalar(d); const u = playing ? V(0, 1, 0).applyQuaternion(cam.quaternion) : V(0, 1, 0); cam.up.copy(u); cam.lookAt(0, 0, 0); cam.setViewOffset(innerWidth, innerHeight, playing || aspect() < 1 ? 0 : -innerWidth * .2, 0, innerWidth, innerHeight); hemi.position.copy(GV); sun.position.copy(cam.position).addScaledVector(V(1, 0, 0).applyQuaternion(cam.quaternion), -130).addScaledVector(u, 110); sun.target.position.set(0, 0, 0); return; }
+  const far = !playing || globe; stars.visible = far; scene.fog = far ? null : fog; scene.background.copy(far ? SPACE : SKY); dome.visible = !far; U.uFar.value = far ? 1 : 0; hand.visible = !far; if (cam.near !== (far ? 5 : .05)) { cam.near = far ? 5 : .05; cam.updateProjectionMatrix(); } { const c = Math.cos(Math.min(1.5, 75 / RAD + .2)); for (const m of chunks) m.visible = far || m.userData.n.dot(P.n) > c; for (const m of seas) m.visible = LEVEL > -DEPTH + .01 && (far || m.userData.n.dot(P.n) > Math.cos(1.05)); }
+  if (far) { if (!playing) { const a = T0 * .07 + .5; GV.set(Math.cos(a) * .75, .72, Math.sin(a) * .75).normalize(); } const d = RAD * (aspect() < 1 ? 5 : 3); cam.position.copy(GV).multiplyScalar(d); const u = playing ? V(0, 1, 0).applyQuaternion(cam.quaternion) : V(0, 1, 0); cam.up.copy(u); cam.lookAt(0, 0, 0); cam.setViewOffset(innerWidth, innerHeight, playing || aspect() < 1 ? 0 : -innerWidth * .2, 0, innerWidth, innerHeight); hemi.position.copy(GV); sun.position.copy(cam.position).addScaledVector(V(1, 0, 0).applyQuaternion(cam.quaternion), -130).addScaledVector(u, 110); sun.target.position.set(0, 0, 0); U.uSun.value.copy(sun.position).normalize(); return; }
   if (cam.view?.enabled) cam.clearViewOffset(); eye += (P.alt - eye) * Math.min(1, dt * 14); cam.position.copy(P.n).multiplyScalar(RAD + eye + 1.62); bz.copy(P.f).negate(); bx.crossVectors(P.n, bz); view.makeBasis(bx, P.n, bz); cam.quaternion.setFromRotationMatrix(view).multiply(tilt.setFromAxisAngle(V(1, 0, 0), P.pitch));
-  hemi.position.copy(P.n); sun.target.position.copy(P.n).multiplyScalar(RAD + P.alt); sun.position.copy(sun.target.position).addScaledVector(P.n, 62).addScaledVector(P.s, 38).addScaledVector(V().crossVectors(P.n, P.s), 22);
+  hemi.position.copy(P.n); sun.target.position.copy(P.n).multiplyScalar(RAD + P.alt); sun.position.copy(sun.target.position).addScaledVector(P.n, 62).addScaledVector(P.s, 38).addScaledVector(V().crossVectors(P.n, P.s), 22); U.uSun.value.copy(sun.position).sub(sun.target.position).normalize(); dome.position.copy(cam.position); dome.material.uniforms.uUp.value.copy(P.n);
 }
 let eye = P.alt, last = performance.now(), tHud = 0, tPos = 0, T0 = 0;
 function frame(now) {
@@ -492,7 +445,7 @@ function frame(now) {
   LEVEL += ((S ? S.level : 0) - LEVEL) * Math.min(1, dt * 3); seaU.t.value = T0; seaU.r.value = RAD + LEVEL; $('under').style.opacity = on && !globe && eye + 1.62 < LEVEL ? .55 : 0;
   for (const f of float) { const swim = HG[f.c] < LEVEL - .2, h = swim ? LEVEL : HG[f.c] + .3; f.h += (h - f.h) * Math.min(1, dt * 3); up(f.c, f.g.position).multiplyScalar(RAD + f.h + (swim ? Math.sin(T0 * 1.3 + f.p) * .05 : 0)); f.g.quaternion.copy(f.q); if (swim) { f.g.rotateX(Math.sin(T0 * 1.1 + f.p) * .09); f.g.rotateZ(Math.cos(T0 * .9 + f.p) * .09); } }
   sky.rotation.y = T0 * .006; for (const g of gulls) { const a = T0 * (.16 + g.i * .03) + g.i * 2, th = (20 + g.i * 6) / RAD; g.g.position.setFromSphericalCoords(RAD + 9 + g.i * 2 + Math.sin(T0 + g.i), th, a); g.g.up.copy(g.g.position).normalize(); g.g.lookAt(V().setFromSphericalCoords(RAD + 9 + g.i * 2, th, a + .1)); g.L.rotation.z = -Math.sin(T0 * 6 + g.i) * .45; g.Q.rotation.z = -g.L.rotation.z; }
-  for (const m of machines.values()) { if (m.s < 1) m.s = Math.min(1, m.s + dt * 5); m.g.scale.setScalar(m.s * SIZE[m.i]); if (m.g.userData.spin && m.b.q > 0) { m.g.userData.spin.rotation.x += dt * 7; m.g.userData.sail.rotation.z += dt * 4; } m.warn.position.y = 3.9 + Math.sin(T0 * 4) * .15; }
+  for (const m of machines.values()) { if (m.s < 1) m.s = Math.min(1, m.s + dt * 5); if (m.b.q > 0) m.run += dt; if (m.bad) m.warn.position.copy(m.up).multiplyScalar(RAD + HG[m.i] + 3.9 + Math.sin(T0 * 4) * .15); } pace(dt); drawMachines(); drawDeco(); for (const a of avatars.values()) if (a.to) a.pose(a.to.straw, a.to.mouth, a.to.full, a.to.pail, dt);
   drawHoses(now); crates.count = 0; const q = T0 * .9 % 1; for (const b of beltRun) { D.matrix.copy(b.m).setPosition(b.a.x + (b.b.x - b.a.x) * q, b.a.y + (b.b.y - b.a.y) * q, b.a.z + (b.b.z - b.a.z) * q); if (crates.count < MAXI) { crates.setMatrixAt(crates.count, D.matrix); crates.setColorAt(crates.count++, K.set(b.c)); } } if (beltRun.length) flushI(crates);
   for (const v of avatars.values()) if (v.to) { v.g.position.lerp(v.to.p, Math.min(1, dt * 10)); by.copy(v.g.position).normalize(); bz.copy(v.to.f).negate(); bx.crossVectors(by, bz).normalize(); bz.crossVectors(bx, by); view.makeBasis(bx, by, bz); v.g.quaternion.setFromRotationMatrix(view); v.st.scale.setScalar(1 + v.to.straw * .35); v.g.children[1].position.y = 1.5 + (v.to.use ? Math.sin(T0 * 20) * .03 : 0); }
   if (on && now - tHud > 120) { tHud = now; hud(); ambience(); } if (on) compass(); if (on && now - tPos > 100) { tPos = now; send({ a: 'pos', p: P.n.clone().multiplyScalar(RAD + P.alt).toArray().map(v => +v.toFixed(3)), f: P.f.toArray().map(v => +v.toFixed(3)), u: use, t: target }); }
