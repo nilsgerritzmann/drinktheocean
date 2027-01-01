@@ -2,7 +2,8 @@
 <html lang="de"><head><meta charset="utf-8">
 <title>Ozean leer</title>
 <meta name="claude:search" content="3D-Incremental-Game im Browser: Man trinkt mit einem Strohhalm den Ozean einer kleinen Erdkugel leer, leert den vollen Mund an der Ausleerstation und verdient Geld pro Liter. Später kommen Eimer, Pumpen, Rohre, Filter und Fließbänder dazu, und der Meeresboden taucht Stück für Stück auf. Bunter Low-Poly-Stil, Automation und Fabrikbau.">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;800&display=swap">
 <link rel="stylesheet" href="style.css">
 <!--ONLINE-->
@@ -12,8 +13,7 @@
 <div id="under"></div>
 <div id="hud" hidden>
   <div id="bank"><b id="money">0 €</b><span id="income"></span></div>
-  <div id="goal"></div>
-  <div id="sea" aria-label="Wasserstand"><div id="seafill"></div><b id="seapct"></b><span id="level"></span></div>
+  <div id="sea" aria-label="Wasserstand"><div id="seafill"></div><div id="marks"></div><b id="seapct"></b><span id="level"></span><span id="next"></span></div>
   <div id="cross"></div>
   <div id="info" hidden></div>
   <div id="guide"><svg id="arrow" viewBox="0 0 24 24" width="26" height="26"><path d="M12 2 21 21 12 16 3 21Z" fill="#fff" stroke="#0b3a46" stroke-width="2" stroke-linejoin="round"/></svg><span id="way"></span></div>
@@ -21,15 +21,20 @@
   <div id="crew"></div>
   <div id="belt"><div id="mouth"><div id="face"><i></i><i></i><u></u></div><span id="mouthtext"></span></div><div id="bar"></div></div>
   <div id="keys"><kbd>E</kbd> Laden <kbd>R</kbd> Drehen <kbd>H</kbd> Zum Start <kbd>G</kbd> Erdkugel <kbd>M</kbd> Ton <kbd>Esc</kbd> Maus frei</div>
+  <div id="stick"><div id="knob"></div></div>
+  <div id="pads"><button id="tshop">Laden</button><button id="tglobe">Kugel</button><button id="tturn" hidden>Drehen</button><button id="tjump" aria-label="Springen">↑</button><button id="tact">Trinken</button></div>
   <button id="resume" hidden>Weiterspielen</button>
 </div>
 <section id="shop" hidden><header><h2>Laden</h2><b id="shopmoney"></b><button id="close">Schließen</button></header>
-  <h3>Nur für dich</h3><div id="mine"></div><h3>Bauteile fürs Inventar</h3><div id="parts"></div><h3>Für alle</h3><div id="ours"></div>
-  <p>Bezahlt wird immer vom gemeinsamen Konto.</p><button id="invite" hidden>Link für Freunde kopieren</button><button id="reset" hidden>Neuen Ozean anfangen</button></section>
+  <div id="shelf"></div>
+  <p>Bezahlt wird immer vom gemeinsamen Konto.</p><button id="invite" hidden>Link für Freunde kopieren</button><button id="back">Zurück zum Start laufen</button><button id="sound">Ton aus</button><button id="reset">Neue Welt</button></section>
 <section id="start"><div>
   <h1>Ozean leer</h1><p id="lead">Die Erde ist voll Wasser. Du hast einen Strohhalm und einen Mund. Du weißt, was zu tun ist.</p>
-  <form id="go"><label for="name">Dein Name</label><input id="name" maxlength="16" autocomplete="off" placeholder="Name"><button>Austrinken</button></form>
-  <p id="how">Laufen mit WASD, umsehen mit der Maus, trinken mit gedrückter Maustaste. Ist der Mund voll, ab zur Ausleerstation.</p><p id="mode"></p></div></section>
+  <form id="go"><p id="known" hidden></p>
+    <div id="pick"><b>Mit wie vielen Leuten?</b><div><button type="button" id="less" aria-label="Weniger">−</button><output id="crewn">1</output><button type="button" id="more" aria-label="Mehr">+</button></div><small id="crewinfo"></small></div>
+    <label for="name">Dein Name</label><input id="name" maxlength="16" autocomplete="off" placeholder="Name"><button id="play">Austrinken</button>
+    <button type="button" id="new" hidden>Neue Welt anfangen</button><button type="button" id="old" hidden>Letzte Welt weiterspielen</button></form>
+  <p id="how"></p><p id="mode"></p></div></section>
 <section id="end" hidden><div><h1>Leer.</h1><p id="endtext"></p><button id="endok">Im Trockenen umsehen</button></div></section>
 <script type="module" src="client.js"></script>
 </body></html>

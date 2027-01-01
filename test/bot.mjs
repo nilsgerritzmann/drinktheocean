@@ -1,33 +1,27 @@
-// Grobe Tempoprüfung: echter Ozean, aber Rohre und Laufwege nur als Zeitaufwand. Kauft, was sich am schnellsten lohnt.
-import { World, BUILD, UP, GEAR, STRAWS, MOUTHS, PAILS, VALUE, TOTAL, SCOOP, DUMP } from '../public/sim.js'; import { START, CELLS, NB, dist } from '../public/globe.js';
-const ord = Array.from({ length: CELLS }, (_, i) => i).sort((a, b) => dist(START, a) - dist(START, b));
-class Bot extends World {
-  rates() { const c = t => this.n[t], f = k => this.mult(k), L = c('pump') * BUILD.pump.rate * f('pump'), m = k => c(k) * BUILD[k].rate * f('mach'), a = Math.min(L, m('filter')), b = Math.min(a, m('desal')), d = Math.min(b, m('bottle')); return { litres: L, cash: L - a + (a - b) * VALUE.filter + (b - d) * VALUE.desal + d * VALUE.desal * VALUE.bottle }; }
-  solve() { this.dirty = false; for (const b of this.b.values()) b.e = { q: BUILD.pump.rate * this.mult('pump') }; this.flow = this.rates(); }
-}
-export function play(players = 1, log = false) {
-  const w = new Bot(null, 0, () => .5); w.finds = []; w.n = { pump: 0, filter: 0, desal: 0, bottle: 0 }; const g = Array.from({ length: players }, () => ({ straw: 0, mouth: 0, pail: 0 }));
-  const hand = x => { const m = MOUTHS[x.mouth].v, p = PAILS[x.pail].v; return (m + p) / (m / STRAWS[x.straw].v + (p ? SCOOP : 0) + 7 + DUMP); };
-  const total = () => (w.rates().cash + g.reduce((a, x) => a + hand(x), 0) * (busy > t ? .3 : 1)) * w.mult('price');
-  let t = 0, busy = 0, last = 0, gap = 0, n = 0, moves = 0, front = 0, next = 0; const marks = {};
-  while (!w.done && t < 6 * 3600) {
-    const h = g.reduce((a, x) => a + hand(x), 0) * (busy > t ? .3 : 1); while (front < CELLS && !w.wet(ord[front])) front++;
-    let l = h; for (let k = front; k < CELLS && l > 0; k++) l -= w.take(ord[k], l); w.money += h * w.mult('price'); w.earned += h * w.mult('price');
-    w.tick(1); t++; for (const q of [90, 75, 50, 25]) if (!marks[q] && w.left < TOTAL * q / 100) marks[q] = Math.round(t / 60);
-    if (busy > t || w.done) continue;
-    const dry = [...w.b].filter(([i, b]) => w.nextWet(i, b) < 0); // trockene Pumpen auf einmal umsetzen
-    if (dry.length > w.n.pump * .3) { for (const [i] of dry) { w.b.delete(i); let k = front; for (; k < CELLS; k++) if (w.wet(ord[k]) && !w.b.has(ord[k])) break; w.b.set(ord[Math.min(k, CELLS - 1)], { t: 'pump', d: 0 }); } w.dirty = true; moves++; busy = t + (20 + 4 * dry.length) / players; continue; }
-    const base = total(), o = []; const opt = (name, cost, need, go, undo, sec) => { if (w.earned < need) return; go(); const d = total() - base; undo(); if (d > base * .002) o.push({ name, cost, go, sec, s: cost / d + Math.max(0, cost - w.money) / base }); };
-    for (const x of g) for (const k in GEAR) { const q = GEAR[k][x[k] + 1]; if (q) opt(k, q.cost, 0, () => x[k]++, () => x[k]--, 3); }
-    for (const k in w.n) opt(k, BUILD[k].cost * BUILD[k].grow ** w.n[k] + 40, BUILD[k].need, () => w.n[k]++, () => w.n[k]--, 20);
-    opt('pump+', BUILD.pump.cost * BUILD.pump.grow ** w.n.pump + BUILD.filter.cost * BUILD.filter.grow ** w.n.filter, BUILD.filter.need, () => { w.n.pump++; w.n.filter++; }, () => { w.n.pump--; w.n.filter--; }, 40);
-    for (const k of ['price', 'pump', 'mach']) if (w.up[k] < UP[k].max) opt(k, w.upCost(k) * (k === 'pump' ? 1.6 : 1), UP[k].need, () => w.up[k]++, () => w.up[k]--, 3);
-    opt('beide', w.upCost('pump') * 1.6 + w.upCost('mach'), UP.mach.need, () => { w.up.pump++; w.up.mach++; }, () => { w.up.pump--; w.up.mach--; }, 6);
-    if (w.up.hose < UP.hose.max && w.earned > UP.hose.need && w.money > w.upCost('hose') && moves > w.up.hose * 1.5) { w.money -= w.upCost('hose'); w.up.hose++; n++; busy = t + 3; continue; }
-    o.sort((a, b) => a.s - b.s); const q = o[0];
-    if (q && w.money >= q.cost) { w.money -= q.cost; q.go(); n++; while (w.b.size < w.n.pump) { let k = front; for (; k < CELLS; k++) if (w.wet(ord[k]) && !w.b.has(ord[k])) break; w.b.set(ord[k], { t: 'pump', d: 0 }); } w.dirty = true; busy = t + q.sec / players; gap = Math.max(gap, t - last); last = t; }
-    if (log && t > next) { next = t + 240; console.log((t / 60).toFixed(0).padStart(4), q?.name, 'L/s', w.rates().litres.toFixed(0), 'hand', h.toFixed(1), '€/s', total().toFixed(0), 'übrig', (w.left / TOTAL * 100).toFixed(1), JSON.stringify(w.n), JSON.stringify(w.up), JSON.stringify(g[0]), 'Umzüge', moves); }
+// Testspieler fürs Tempo: rechnet mit den echten Zahlen aus sim.js, Laufen und Bauen nur als Zeitaufwand. Kauft, was sich am schnellsten lohnt.
+// Aufruf: node test/bot.mjs            alle Gruppengrößen
+//         node test/bot.mjs 4 log      eine Gruppe mit Verlauf
+import { BUILD, UP, GEAR, SKILL, STRAWS, PAILS, SCOOP, DUMP, HOSE, holds, skill, total, drainedShare } from '../public/sim.js'; import { sizeOf } from '../public/globe.js';
+const CHAIN = ['filter', 'desal', 'fizz', 'lemo', 'bottle'], BUSY = 1.6; // BUSY: Menschen sind langsamer als der Plan
+export function play(crew, log, all = total(crew)) {
+  const g = Array.from({ length: crew }, () => ({ straw: 0, mouth: 0, pail: 0, sk: {} })), n = { pump: 0 }, up = {}; for (const k of CHAIN) n[k] = 0; for (const k in UP) up[k] = 0;
+  const coast = sizeOf(crew) * 76 / 60 * Math.PI - 60, mult = k => k === 'price' ? 1 + .05 * up.price : UP[k].f ** up[k];
+  const hand = x => { const m = holds(x), p = PAILS[x.pail].v; return (m + p) / (m / (STRAWS[x.straw].v * skill(x, 'suck')) + (p ? SCOOP : 0) + 20 / (7.5 * skill(x, 'speed')) * (p ? 1 + .25 * skill(x, 'carry') : 1) + DUMP + 2); };
+  const plant = () => { const L = n.pump * BUILD.pump.rate * mult('pump'); let q = L, v = 1, cash = 0; for (const k of CHAIN) { const o = Math.min(q, n[k] * BUILD[k].rate * mult('mach')); cash += (q - o) * v; q = o; v = k === 'bottle' ? 3 : BUILD[k].value; } return { L, cash: cash + q * v }; };
+  let t = 0, busy = 0, drained = 0, money = 0, last = 0, gap = 0, buys = 0, at = 0, next = 0, share = 0; const marks = [], marked = [5, 10, 25, 50, 75, 90], when = {}, dt = 2;
+  while (drained < all && t < 40 * 3600) {
+    const work = busy > t ? 1 - .7 / crew : 1, h = g.reduce((a, x) => a + hand(x), 0) * work, p = plant(), L = h + p.L, cash = (h + p.cash) * mult('price');
+    drained += L * dt; money += cash * dt; t += dt; share = Math.min(1, drainedShare(drained, all)) * 100; while (marked.length && share >= marked[0]) marks.push(`${marked.shift()}%:${(t / 3600).toFixed(1)}h`);
+    if (log && t >= next) { next += 1800; console.log((t / 3600).toFixed(1).padStart(5), 'h', share.toFixed(1) + '%', 'Hand', h.toFixed(1), 'Pumpen', p.L.toFixed(1), 'L/s', cash.toFixed(1), '€/s Käufe', buys, JSON.stringify(n), JSON.stringify(up), JSON.stringify(g[0])); }
+    if (busy > t) continue;
+    if (n.pump && share / 100 * coast - at > HOSE + 2 * up.hose - 4) { at = share / 100 * coast; busy = t + (20 + 5 * n.pump) * BUSY / crew; continue; } // Küste ist weg, Pumpen umsetzen
+    const base = (g.reduce((a, x) => a + hand(x), 0) + p.cash) * mult('price'), o = [], opt = (cost, need, go, undo, sec) => { if (share < need) return; go(); const d = (g.reduce((a, x) => a + hand(x), 0) + plant().cash) * mult('price') - base; undo(); if (d > 1e-6) o.push({ cost, go, sec, s: cost / d + Math.max(0, cost - money) / base }); };
+    for (const x of g) { for (const k in GEAR) { const q = GEAR[k][x[k] + 1]; if (q) opt(q.cost, 0, () => x[k]++, () => x[k]--, 4); } for (const k of ['size', 'suck', 'speed', 'carry']) { const c = x.sk[k] | 0; if (c < SKILL[k].max) opt(SKILL[k].base * SKILL[k].grow ** c, 0, () => { x.sk[k] = c + 1; }, () => { x.sk[k] = c; }, 3); } }
+    const c = k => BUILD[k].cost * BUILD[k].grow ** n[k]; opt(c('pump') + 40, BUILD.pump.at, () => n.pump++, () => n.pump--, 20); for (const k of CHAIN) opt(c(k) + 40, BUILD[k].at, () => n[k]++, () => n[k]--, 25);
+    for (const k of ['price', 'pump', 'mach']) if (up[k] < UP[k].max) opt(UP[k].base * UP[k].grow ** up[k], UP[k].at, () => up[k]++, () => up[k]--, 3);
+    if (n.pump > 3 && share > UP.hose.at && up.hose < UP.hose.max && money > UP.hose.base * UP.hose.grow ** up.hose * 2) { money -= UP.hose.base * UP.hose.grow ** up.hose; up.hose++; buys++; busy = t + 3; continue; }
+    o.sort((a, b) => a.s - b.s); const q = o[0]; if (q && money >= q.cost) { money -= q.cost; q.go(); buys++; busy = t + q.sec * BUSY / crew; gap = Math.max(gap, t - last); last = t; }
   }
-  return `${players} Spieler: ${(t / 60).toFixed(0)} min | längste Pause ${(gap / 60).toFixed(1)} | Käufe ${n} | Umzüge ${moves} | übrig nach min ${JSON.stringify(marks)} ${JSON.stringify(w.up)} ${JSON.stringify(g[0])}`;
+  return { h: t / 3600, text: `${crew} Spieler: ${(t / 3600).toFixed(1)} h | ${(all / 1e6).toFixed(2)} Mio. L | längste Pause ${(gap / 60).toFixed(0)} min | ${buys} Käufe | ${marks.join(' ')}` };
 }
-console.log(play(+process.argv[2] || 1, process.argv[3] === 'log'));
+if (process.argv[1]?.endsWith('bot.mjs')) for (const c of process.argv[2] ? [+process.argv[2]] : [1, 2, 4, 8, 16]) console.log(play(c, process.argv[3] === 'log').text);

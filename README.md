@@ -1,8 +1,11 @@
 # Ozean leer
 3D-Incremental-Game im Browser: den Ozean einer kleinen Erdkugel leer trinken, allein oder mit bis zu 16 Freunden per Link.
 
+Beim Anlegen einer Welt wählt man, für wie viele Leute sie gedacht ist. Davon hängen Größe der Kugel und Wassermenge ab; eine Welt dauert rund 10 Stunden. Das Wasser hat einen einzigen Spiegel, der überall gleich sinkt. Gespielt wird mit Maus und Tastatur oder am Handy mit Steuerknüppel und Fingern.
+
 - `npm install && npm start` startet den Mehrspieler-Server auf http://localhost:3000. Jeder neue Aufruf legt eine Welt an; der Link mit `?w=…` führt Freunde hinein.
-- `npm test` prüft Regeln und Server, `npm run tempo` schätzt die Spieldauer.
+- `npm test` prüft Regeln und Server, `npm run tempo` schätzt die Spieldauer je Spielerzahl.
+- Bilder und Proben im echten Browser: `node test/shot.mjs <Ordner>` (Computer), `test/handy.mjs` (Handy), `test/duo.mjs` (zwei Spieler).
 - `public/` allein ist die Solo-Version (Stand liegt im Browser).
 
 | Datei | Inhalt |
@@ -14,7 +17,7 @@
 
 ## Updaten
 1. Jeder Push auf `main` aktualisiert die [Testseite](https://nilsgerritzmann.github.io/drinktheocean/) (Solo-Version, eigener Spielstand im Browser).
-2. Passt alles: [Live stellen](https://github.com/nilsgerritzmann/drinktheocean/actions/workflows/live.yml), "Run workflow" klicken. Das schiebt den Stand nach `live`, und Railway bringt ihn ins [Online-Spiel](https://drinktheocean-production.up.railway.app). Spielstände bleiben.
+2. Passt alles: [Live stellen](https://github.com/nilsgerritzmann/drinktheocean/actions/workflows/live.yml), "Run workflow" klicken. Das schiebt den Stand nach `live`, und Railway bringt ihn ins [Online-Spiel](https://drinktheocean-production.up.railway.app). Spielstände bleiben, solange sich die Kugel nicht ändert.
 
 ## Online stellen
 Ein Node-Prozess mit WebSockets und einem dauerhaften Ordner. Ist niemand da, darf der Server schlafen: Die Welt ist gespeichert und wird beim nächsten Besuch nachgerechnet.
