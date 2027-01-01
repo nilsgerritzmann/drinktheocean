@@ -5,7 +5,7 @@ import { World } from './public/sim.js'; import { MAX_CREW } from './public/glob
 const ROOT = path.join(import.meta.dirname, 'public'), DATA = process.env.DATA_DIR || process.env.RAILWAY_VOLUME_MOUNT_PATH || path.join(import.meta.dirname, 'data');
 const PORT = process.env.PORT ?? 3000, MAX_PLAYERS = 16, MAX_WORLDS = +(process.env.MAX_WORLDS || 200);
 fs.mkdirSync(DATA, { recursive: true });
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.mp3': 'audio/mpeg' };
 
 const packed = new Map(); // gepackte Dateien, einmal je Serverstart
 const server = http.createServer((q, r) => {

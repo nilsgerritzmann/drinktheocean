@@ -17,6 +17,6 @@ test('Zwei Spieler teilen Konto, Werkzeug bleibt persönlich, Welt überlebt Neu
 });
 test('Höchstens 16 Spieler, keine fremden Dateien, falsche Codes fliegen raus', async () => {
   const s = await up(); for (let i = 0; i < 16; i++) await join(s.port, 'vollewelt', i + 100, 'P' + i); await assert.rejects(join(s.port, 'vollewelt', 999, 'Zuviel')); await assert.rejects(join(s.port, '../../etc', 1, 'x'));
-  const get = async p => (await fetch(`http://localhost:${s.port}${p}`)).status; assert.equal(await get('/'), 200); assert.equal(await get('/vendor/three.module.min.js'), 200); assert.equal(await get('/..%2fserver.js'), 404); assert.equal(await get('/%2e%2e/package.json'), 404); assert.equal(await get('/%zz'), 400); await s.stop();
+  const get = async p => (await fetch(`http://localhost:${s.port}${p}`)).status; assert.equal(await get('/'), 200); assert.equal(await get('/vendor/three.module.min.js'), 200); assert.equal(await get('/sounds/slurp.mp3'), 200); assert.equal(await get('/..%2fserver.js'), 404); assert.equal(await get('/%2e%2e/package.json'), 404); assert.equal(await get('/%zz'), 400); await s.stop();
 });
 test('Alte Spielstände werden zur Seite gelegt, die Welt beginnt neu', async () => { fs.writeFileSync(path.join(dir, 'altewelt.json'), JSON.stringify({ last: 1, money: 99 })); const s = await up(), a = await join(s.port, 'altewelt', 1, 'Ben', 99); assert.equal(a.hi.s.money, 0); assert.equal(a.hi.s.crew, 1); assert.ok(fs.existsSync(path.join(dir, 'altewelt.alt'))); await s.stop(); });
