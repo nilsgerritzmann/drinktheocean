@@ -268,7 +268,7 @@ const handle = m => {
   if (m.k === 'hi') { me = m.id; S = m.s; G = m.g; if (buildPlanet(S.crew) || first) { LEVEL = S.level; home(); } first = false; drawLayout(m.l); hud(); if (m.away) toast(`Während du weg warst: ${fmt(m.away.litres)} Liter weg, ${euro(m.away.money)} verdient`, 0, 9000); }
   else if (m.k === 's') { S = m.s; if (m.p) syncPeers(m.p); }
   else if (m.k === 'g') gear(m.g);
-  else if (m.k === 'l') { const n = layout.size; drawLayout(m.l); if (layout.size > n && performance.now() - placedAt < 1500) play('build', { vary: .1 }); }
+  else if (m.k === 'l') { const n = layout.size; drawLayout(m.l); if (layout.size > n && performance.now() - placedAt < 1500) play(CLANG[placed] || 'wood', { vary: .1 }); }
   else if (m.k === 'no') toast(m.t, 1);
   else if (m.k === 'e') for (const e of m.e) { const w = ONLINE ? e.who + ': ' : ''; if (e.k === 'done') finish(); else if (e.k === 'join') toast(e.who + ' ist da'); else if (e.k === 'open') { toast(`Neu im Laden: ${e.n}`, 0, 6000); play('unlock', { gap: 1500 }); } else if (e.k === 'zone') { toast(`Neu aufgetaucht: ${e.n}`, 0, 6000); play('unlock', { gap: 1500 }); } else { toast(w + e.n); play('buy'); } }
   else if (m.k === 'bye') { closed = true; toast(m.t, 1, 1e9); }
@@ -300,7 +300,8 @@ const saveSolo = () => solo && mem.set('ozean-solo-3', JSON.stringify(solo.w.sav
 setInterval(saveSolo, 5000); addEventListener('pagehide', saveSolo);
 
 // ---------- Ton
-let mute = mem.get('ozean-stumm') === '1', placedAt = 0; setMute(mute);
+let mute = mem.get('ozean-stumm') === '1', placedAt = 0, placed = ''; const CLANG = { pipe: 'pipe', pump: 'metal', desal: 'metal', fizz: 'metal' }; // alles andere ist aus Holz
+ setMute(mute);
 function ambience() { // Meer und Pumpen: je näher, desto lauter
   const on = playing && S, sea = !on || S.level <= -DEPTH ? 0 : globe ? .4 : Math.max(.25, 1 - Math.max(0, eye - LEVEL) / 14); let d = 1e9;
   if (on && !globe) for (const b of layout.values()) if (b.t === 'pump' && b.q > 0) d = Math.min(d, dist(P.c, b.i));
@@ -448,7 +449,7 @@ function interact() {
       if (t === 'hammer') { if (b) send({ a: 'remove', i }); else if (!drag) toast('Hier steht nichts', 1, 900); lastCell = i; }
       else if (!drag || t === 'pipe' || t === 'belt') {
         let d = facing(i); if (drag && t === 'belt') for (let s = 0; s < 4; s++) if (NB[prev * 4 + s] === i) { send({ a: 'turn', i: prev, d: s }); d = (BACK[prev * 4 + s] + 2) % 4; }
-        if (!b) { placedAt = performance.now(); send({ a: 'build', t, i, d }); } lastCell = i;
+        if (!b) { placedAt = performance.now(); placed = t; send({ a: 'build', t, i, d }); } lastCell = i;
       }
     }
   }
