@@ -26,7 +26,7 @@ Ein Node-Prozess mit WebSockets und einem dauerhaften Ordner. Ist niemand da, da
 4. Settings, Networking, Generate Domain.
 5. Adresse öffnen, Namen eingeben, im Laden "Link kopieren" und verschicken.
 
-Der Gratis-Tarif hat 0,5 GB RAM, 0,5 GB Speicher und 5 $ Nutzung im Monat. Nach 5 bis 10 Minuten ohne Spieler schläft der Server und wacht beim nächsten Aufruf auf. Im Dienst unter Settings, Source ist der Branch `live` eingestellt.
+Der Gratis-Tarif hat 0,5 GB RAM, 0,5 GB Speicher und 5 $ Nutzung im Monat. Nach 5 bis 10 Minuten ohne Spieler schläft der Server und wacht beim nächsten Aufruf auf. Im Dienst unter Settings, Source ist der Branch `live` mit Auto-Deploy eingestellt.
 
 ### Anderswo
 Jeder Anbieter mit Docker geht. `PORT` und `DATA_DIR` (dauerhafter Ordner) kommen aus der Umgebung, `/health` antwortet mit `ok`. Nur eine Instanz laufen lassen, die Welten liegen im Speicher dieses Prozesses. Render kostenlos taugt nicht, weil dort kein dauerhafter Speicher dabei ist.
