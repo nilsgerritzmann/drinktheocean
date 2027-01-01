@@ -1,7 +1,7 @@
 // Mehrspieler-Server: liefert das Spiel aus und führt pro Link eine eigene Welt.
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import zlib from 'node:zlib';
 import { WebSocketServer } from 'ws';
-import { World } from './public/sim.js'; import { MAX_CREW } from './public/globe.js';
+import { World, holds } from './public/sim.js'; import { MAX_CREW } from './public/globe.js';
 const ROOT = path.join(import.meta.dirname, 'public'), DATA = process.env.DATA_DIR || process.env.RAILWAY_VOLUME_MOUNT_PATH || path.join(import.meta.dirname, 'data');
 const PORT = process.env.PORT ?? 3000, MAX_PLAYERS = 16, MAX_WORLDS = +(process.env.MAX_WORLDS || 200);
 fs.mkdirSync(DATA, { recursive: true });
@@ -84,7 +84,7 @@ setInterval(() => {
     if (w.version !== r.v) { r.v = w.version; toAll(r, { k: 'l', l: w.layout() }); }
     if (w.events.length) { toAll(r, { k: 'e', e: w.events.splice(0) }); }
     for (const [ws, p] of r.c) { const g = w.me(p.pid), k = JSON.stringify(g); if (k !== p.g) { p.g = k; send(ws, { k: 'g', g }); } }
-    toAll(r, { k: 's', s: w.state(), p: [...r.c.values()].map(p => { const a = w.players.get(p.pid) || {}; return [p.id, p.name, a.p || null, a.f || null, w.me(p.pid).straw, a.use || 0]; }) });
+    toAll(r, { k: 's', s: w.state(), p: [...r.c.values()].map(p => { const a = w.players.get(p.pid) || {}, g = w.me(p.pid); return [p.id, p.name, a.p || null, a.f || null, g.straw, a.use || 0, g.mouth, +Math.min(1, g.m / holds(g)).toFixed(2), g.pail]; }) });
     if (n % 100 === 0) try { store(id, r); } catch (e) { console.error('Speichern fehlgeschlagen', id, e.message); }
   }
 }, 100);
