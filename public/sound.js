@@ -1,5 +1,5 @@
 // Ton: lädt die Geräusche aus sounds/ und mischt sie. Alles CC0, Herkunft und Mischung siehe sounds/QUELLEN.md
-const VOL = { slurp: .5, full: .7, dump: .7, coin: .5, buy: .55, wood: .6, metal: .55, pipe: .5, pump: .5, unlock: .6, sea: .3 };
+const VOL = { slurp: .5, full: .7, dump: .7, coin: .5, buy: .55, build: .55, pump: .5, unlock: .6, sea: .3 };
 // Schleifen: abgespielt wird nur die Mitte der Datei, damit die Pausen am MP3-Rand nicht stören
 const LOOP = { slurp: [.15, 3.15], pump: [.15, 4.15], sea: [.15, 18.15] };
 let ac, out, muted = false; const buf = {}, loops = {}, last = {};
