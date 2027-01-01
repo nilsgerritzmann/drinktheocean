@@ -12,6 +12,10 @@
 | `public/client.js` | 3D-Darstellung, Steuerung, Oberfläche |
 | `server.js` | Welten, Mitspieler, Speichern |
 
+## Updaten
+1. Jeder Push auf `main` aktualisiert die [Testseite](https://nilsgerritzmann.github.io/drinktheocean/) (Solo-Version, eigener Spielstand im Browser).
+2. Passt alles: [Live stellen](https://github.com/nilsgerritzmann/drinktheocean/actions/workflows/live.yml), "Run workflow" klicken. Das schiebt den Stand nach `live`, und Railway bringt ihn ins [Online-Spiel](https://drinktheocean-production.up.railway.app). Spielstände bleiben.
+
 ## Online stellen
 Ein Node-Prozess mit WebSockets und einem dauerhaften Ordner. Ist niemand da, darf der Server schlafen: Die Welt ist gespeichert und wird beim nächsten Besuch nachgerechnet.
 
@@ -22,7 +26,7 @@ Ein Node-Prozess mit WebSockets und einem dauerhaften Ordner. Ist niemand da, da
 4. Settings, Networking, Generate Domain.
 5. Adresse öffnen, Namen eingeben, im Laden "Link kopieren" und verschicken.
 
-Der Gratis-Tarif hat 0,5 GB RAM, 0,5 GB Speicher und 5 $ Nutzung im Monat. Nach 5 bis 10 Minuten ohne Spieler schläft der Server und wacht beim nächsten Aufruf auf. Jeder Push ins Repo aktualisiert das Spiel, Spielstände bleiben.
+Der Gratis-Tarif hat 0,5 GB RAM, 0,5 GB Speicher und 5 $ Nutzung im Monat. Nach 5 bis 10 Minuten ohne Spieler schläft der Server und wacht beim nächsten Aufruf auf. Im Dienst unter Settings, Source ist der Branch `live` eingestellt.
 
 ### Anderswo
 Jeder Anbieter mit Docker geht. `PORT` und `DATA_DIR` (dauerhafter Ordner) kommen aus der Umgebung, `/health` antwortet mit `ok`. Nur eine Instanz laufen lassen, die Welten liegen im Speicher dieses Prozesses. Render kostenlos taugt nicht, weil dort kein dauerhafter Speicher dabei ist.

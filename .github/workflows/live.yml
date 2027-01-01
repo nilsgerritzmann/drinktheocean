@@ -1,0 +1,19 @@
+name: Live stellen
+# Übernimmt den getesteten Stand von main nach live. Railway baut daraus das Online-Spiel.
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci && npm test
+      - run: git push origin HEAD:live
