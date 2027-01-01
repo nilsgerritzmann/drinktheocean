@@ -6,7 +6,7 @@ const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args
 try {
   const p = await b.newPage({ viewport: { width: 1280, height: 720 } }); p.on('pageerror', e => console.log('FEHLER', e.message)); p.on('console', m => ['error'].includes(m.type()) && !/404/.test(m.text()) && console.log('konsole', m.text().slice(0, 500)));
   await p.goto('http://localhost:8123/'); await p.waitForTimeout(3000); await p.screenshot({ path: out + '/1start.png' });
-  await p.fill('#name', 'Nils'); await p.click('#go button'); await p.waitForTimeout(1200); await p.mouse.move(640, 360); await p.waitForTimeout(300); const G = (f, a) => p.evaluate(f, a);
+  await p.fill('#name', 'Ben'); await p.click('#go button'); await p.waitForTimeout(1200); await p.mouse.move(640, 360); await p.waitForTimeout(300); const G = (f, a) => p.evaluate(f, a);
   await p.screenshot({ path: out + '/2blick.png' });
   // echt spielen: zum Wasser laufen, Mund füllen, ausleeren
   await G(() => { const o = __ozean; o.P.f.copy(o.up(o.shore)).sub(o.P.n); o.P.f.addScaledVector(o.P.n, -o.P.f.dot(o.P.n)).normalize(); o.P.pitch = -.2; }); await p.keyboard.down('KeyW'); for (let i = 0; i < 40; i++) { await p.waitForTimeout(150); if (await G(() => __ozean.aim.water >= 0)) break; } await p.waitForTimeout(250); await p.keyboard.up('KeyW');

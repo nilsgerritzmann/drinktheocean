@@ -1,7 +1,7 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { World, TOTAL, UP, BUILD, MOUTHS } from '../public/sim.js'; import { at, NB, BACK, DIR, OFFICE, START, CELLS, CAP, R, isOffice, dist } from '../public/globe.js';
 const near = (a, b, e = .02) => assert.ok(Math.abs(a - b) <= e * Math.max(1, Math.abs(b)), `${a} statt ${b}`);
-const pos = i => [0, 1, 2].map(k => DIR[i * 3 + k] * R), stand = (w, i, u = 0, t = -1, p = 'p') => assert.equal(w.act(p, { a: 'pos', p: pos(i), f: [0, 0, 1], u, t }, 'Nils'), '');
+const pos = i => [0, 1, 2].map(k => DIR[i * 3 + k] * R), stand = (w, i, u = 0, t = -1, p = 'p') => assert.equal(w.act(p, { a: 'pos', p: pos(i), f: [0, 0, 1], u, t }, 'Ben'), '');
 const rich = () => { const w = new World(); w.money = w.earned = 1e9; w.players.set('p', {}); w.finds = []; w.me('p').inv = Object.fromEntries(Object.keys(BUILD).map(k => [k, 999])); return w; };
 const put = (w, t, i, d = 0) => assert.equal(w.act('p', { a: 'build', t, i, d }), '', `${t} auf ${i}`);
 const U = 34, V = 25, c = (u, v) => at(2, u, v); // erstes Feld nördlich (-v) vom Büro; Maschinen mit Ausgang 2 (+v) zeigen zum Büro

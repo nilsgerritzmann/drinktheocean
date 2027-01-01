@@ -6,12 +6,12 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ozean-')); const sleep = ms =
 async function up() { const p = spawn(process.execPath, ['server.js'], { env: { ...process.env, PORT: '0', DATA_DIR: dir } }); const port = await new Promise((r, j) => { p.stdout.on('data', d => r(/Port (\d+)/.exec(d)[1])); p.stderr.on('data', d => j(new Error(d))); }); return { p, port, stop: () => new Promise(r => { p.on('exit', r); p.kill(); }) }; }
 function join(port, w, n, name) { const ws = new WebSocket('ws://localhost:' + port), c = { ws, send: m => ws.send(JSON.stringify(m)), ev: [] }; ws.on('error', () => {}); return new Promise((ok, no) => { ws.on('open', () => c.send({ a: 'join', w, pid: 'spieler-nummer-' + n + '-test', name })); ws.on('close', () => { c.closed = true; no(new Error('zu')); }); ws.on('message', d => { const m = JSON.parse(d); c[m.k] = m; if (m.k === 'e') c.ev.push(...m.e); if (m.k === 'hi') ok(c); }); }); }
 test('Zwei Spieler teilen Konto, Werkzeug bleibt persönlich, Welt überlebt Neustart', async () => {
-  let s = await up(); const a = await join(s.port, 'welt1234', 1, 'Nils'), b = await join(s.port, 'welt1234', 2, '<b>Anna</b>'), x = await join(s.port, 'andere12', 3, 'Fremd');
-  a.send(trinken); await sleep(1500); assert.ok(a.g.g.m > .3, 'Nils hat Wasser im Mund'); assert.equal(b.s.s.money, 0); a.send(leeren); await sleep(700);
-  assert.ok(b.s.s.money > .4, 'Annas Konto steigt, wenn Nils ausleert'); assert.equal(b.s.p.length, 2); assert.equal(x.s.s.money, 0); assert.equal(x.s.p.length, 1);
+  let s = await up(); const a = await join(s.port, 'welt1234', 1, 'Ben'), b = await join(s.port, 'welt1234', 2, '<b>Anna</b>'), x = await join(s.port, 'andere12', 3, 'Fremd');
+  a.send(trinken); await sleep(1500); assert.ok(a.g.g.m > .3, 'Ben hat Wasser im Mund'); assert.equal(b.s.s.money, 0); a.send(leeren); await sleep(700);
+  assert.ok(b.s.s.money > .4, 'Annas Konto steigt, wenn Ben ausleert'); assert.equal(b.s.p.length, 2); assert.equal(x.s.s.money, 0); assert.equal(x.s.p.length, 1);
   a.send({ a: 'gear', id: 'pail' }); await sleep(200); assert.equal(a.no.t, 'Zu teuer');
   a.ws.send('kaputt{'); a.ws.send('[]'); a.ws.send('null'); for (let i = 0; i < 300; i++) a.send(trinken); await sleep(300); assert.ok(!a.closed);
-  const again = await join(s.port, 'welt1234', 1, 'Nils'); await sleep(250); assert.equal(a.bye.t.includes('anderen Fenster'), true); assert.equal(again.s.p.length, 2);
+  const again = await join(s.port, 'welt1234', 1, 'Ben'); await sleep(250); assert.equal(a.bye.t.includes('anderen Fenster'), true); assert.equal(again.s.p.length, 2);
   const money = again.s.s.money; await s.stop(); s = await up(); const c = await join(s.port, 'welt1234', 2, 'Anna'); assert.ok(c.hi.s.money >= money - .1, 'Stand nach Neustart da'); c.ws.close(); await s.stop();
 });
 test('Höchstens 16 Spieler, keine fremden Dateien, falsche Codes fliegen raus', async () => {
