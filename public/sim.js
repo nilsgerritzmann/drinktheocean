@@ -277,6 +277,7 @@ export class World {
     if (this.b.has(idx(x, z))) return 'Feld ist belegt';
     if (this.wet(x, z)) return 'Noch unter Wasser';
     if (H[idx(x, z)] > LAND + .1) return 'Hier ist es zu steil';
+    if (t === 'pump' && !this.waterNear(x, z, PUMP_REACH)) return 'Zu weit weg vom Wasser';
     if (this.money < this.cost(t)) return 'Zu teuer';
     return '';
   }

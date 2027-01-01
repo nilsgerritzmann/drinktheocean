@@ -123,7 +123,7 @@ let kiosk = office(); document.fonts?.load('80px "Lilita One"').then(() => { sce
 
 // ---------- Gebäude
 const waterColor = v => v <= 0 ? '#e8eef0' : v < 2 ? '#5f9a72' : v < 6 ? '#2fa8ea' : v < 20 ? '#aef2ff' : '#ffd84d';
-const arrow = (m, y = .1) => { const a = new T.Mesh(new T.ConeGeometry(.32, .7, 3), m); a.rotation.x = -Math.PI / 2; a.scale.y = 1; a.position.y = y; return a; };
+const arrow = (m, y = .1) => { const a = new T.Mesh(new T.ConeGeometry(.32, .7, 3), m); a.rotation.x = -Math.PI / 2; a.scale.set(1.4, 1.4, .3); a.position.y = y; return a; };
 const MAKE = { // Ausgang zeigt nach -z, Eingang liegt bei +z
   pump() { const r = cyl(.5, .5, 1.25, M.coral, 0, .95, 0, 16); r.rotation.z = Math.PI / 2; const g = group(deck(1), r), spin = group(); for (const x of [-.45, .45]) { const o = cyl(.54, .54, .1, M.ink, x, .95, 0, 16); o.rotation.z = Math.PI / 2; g.add(o); } const wheel = new T.Mesh(new T.TorusGeometry(.4, .07, 8, 18), M.yellow); wheel.rotation.y = Math.PI / 2; spin.add(wheel, box(.07, .78, .1, M.yellow), box(.07, .1, .78, M.yellow)); spin.position.set(.74, .95, 0); g.add(spin, cyl(.05, .07, 1.3, WOODS[0], -.2, 2, 0, 8)); const sail = group(); for (let i = 0; i < 4; i++) { const b = box(.3, .78, .04, i % 2 ? M.white : M.coral, 0, .48, 0); const q = group(b); q.rotation.z = i * Math.PI / 2; sail.add(q); } sail.position.set(-.2, 2.6, .12); g.add(sail); g.userData.spin = spin; g.userData.sail = sail; return g; },
   filter() { const g = group(deck(2), cyl(.62, .62, 1.5, M.glass, 0, 1.1, 0, 18), cyl(.56, .56, .34, M.yellow, 0, .58, 0, 18), cyl(.56, .56, .34, M.rock, 0, .96, 0, 18), cyl(.56, .56, .3, M.ink, 0, 1.3, 0, 18), cyl(.68, .6, .22, WOODS[0], 0, 1.92, 0, 12)); for (const [x, z] of [[-.66, 0], [.66, 0]]) g.add(box(.1, 1.7, .2, WOODS[1], x, 1.1, z)); g.add(cyl(.66, .66, .08, ROPE, 0, 1.55, 0, 18)); return g; },
@@ -161,7 +161,7 @@ function drawLayout(l) {
       if (b.q > .001) beltRun.push({ X, Z, y, dx, dz, y2: isOffice(b.i % N + dx, (b.i / N | 0) + dz) ? y : H[idx(b.i % N + dx, (b.i / N | 0) + dz)], c: waterColor(b.v / VALUE.bottle) });
     } else {
       let m = machines.get(b.i);
-      if (!m) { m = { t: b.t, g: bake(MAKE[b.t]()), warn: new T.Sprite(new T.SpriteMaterial({ map: warnT })) }; m.warn.position.y = 3.2; m.g.add(m.warn); m.g.position.set(X, y, Z); m.g.scale.setScalar(.1); scene.add(m.g); machines.set(b.i, m); }
+      if (!m) { m = { t: b.t, g: bake(MAKE[b.t]()), warn: new T.Sprite(new T.SpriteMaterial({ map: warnT })) }; m.warn.position.y = 3.9; m.g.add(m.warn); m.g.position.set(X, y, Z); m.g.scale.setScalar(.1); scene.add(m.g); machines.set(b.i, m); }
       m.g.rotation.y = -b.d * Math.PI / 2; m.b = b; m.warn.visible = !['ok', 'full', 'slow'].includes(b.s);
     }
   }
@@ -316,8 +316,8 @@ function look() {
   }
 }
 const facing = () => (((Math.round(-P.yaw / (Math.PI / 2)) % 4) + 4) + rot) % 4;
-const why = t => { const i = aim.i; if (S.earned < BUILD[t].need) return 1; if (isOffice(aim.x, aim.z) || layout.has(i) || H[i] < S.level - .02 || H[i] > LAND + .1) return 1; return S.money < price(t, counts()) ? 1 : 0; };
-const nearWater = () => { const x = P.x / C | 0, z = P.z / C | 0; for (let a = -2; a <= 2; a++) for (let c = -2; c <= 2; c++) { const X = x + a, Z = z + c; if (a * a + c * c <= 5 && X >= 0 && Z >= 0 && X < N && Z < N && H[idx(X, Z)] < S.level - .02) return true; } return false; };
+const why = t => { const i = aim.i; if (S.earned < BUILD[t].need) return 1; if (isOffice(aim.x, aim.z) || layout.has(i) || H[i] < S.level - .02 || H[i] > LAND + .1 || (t === 'pump' && !nearWater(aim.x, aim.z, 3))) return 1; return S.money < price(t, counts()) ? 1 : 0; };
+const nearWater = (x = P.x / C | 0, z = P.z / C | 0, r = 2) => { for (let a = -r; a <= r; a++) for (let c = -r; c <= r; c++) { const X = x + a, Z = z + c; if (a * a + c * c <= r * r + 1 && X >= 0 && Z >= 0 && X < N && Z < N && H[idx(X, Z)] < S.level - .02) return true; } return false; };
 let drinking = false;
 function interact() {
   const t = SLOTS[slot][0], b = aim.cell ? layout.get(aim.i) : null; drinking = false;
@@ -364,7 +364,7 @@ function frame(now) {
   for (const f of float) { const w = sea.visible && sea.position.y > f.g + .1, y = w ? sea.position.y + wave(f.x - 80, f.z - 72, T0) : f.g + .3; f.o.position.set(f.x + (w ? Math.sin(T0 * .2 + f.p) * .6 : 0), y, f.z + (w ? Math.cos(T0 * .17 + f.p) * .6 : 0)); if (w) { f.o.rotation.x = Math.sin(T0 * 1.1 + f.p) * .09; f.o.rotation.z = Math.cos(T0 * .9 + f.p) * .09; } }
   sky.rotation.y = T0 * .004; for (const g of gulls) { const a = T0 * (.16 + g.i * .03) + g.i * 2; g.g.position.set(80 + Math.cos(a) * (26 + g.i * 9), 13 + g.i * 3 + Math.sin(T0 + g.i), 96 + Math.sin(a) * (26 + g.i * 6)); g.g.rotation.y = -a + Math.PI; g.L.rotation.z = -Math.sin(T0 * 6 + g.i) * .45; g.Q.rotation.z = -g.L.rotation.z; }
   $('under').style.opacity = playing && cam.position.y < level && sea.visible ? .55 : 0;
-  for (const m of machines.values()) { const k = m.g.scale.x; if (k < 1) m.g.scale.setScalar(Math.min(1, k + dt * 5)); if (m.g.userData.spin && m.b.q > 0) { m.g.userData.spin.rotation.x += dt * 7; m.g.userData.sail.rotation.z += dt * 4; } m.warn.position.y = 3.2 + Math.sin(T0 * 4) * .15; }
+  for (const m of machines.values()) { const k = m.g.scale.x; if (k < 1) m.g.scale.setScalar(Math.min(1, k + dt * 5)); if (m.g.userData.spin && m.b.q > 0) { m.g.userData.spin.rotation.x += dt * 7; m.g.userData.sail.rotation.z += dt * 4; } m.warn.position.y = 3.9 + Math.sin(T0 * 4) * .15; }
   crates.count = 0; const q = T0 * .9 % 1; for (const b of beltRun) setI(crates, b.X + b.dx * C * q, b.y + (b.y2 - b.y) * q + .84, b.Z + b.dz * C * q, 0, 0, 1, 1, 1, b.c); if (beltRun.length) crates.instanceMatrix.needsUpdate = crates.instanceColor.needsUpdate = true;
   for (const v of avatars.values()) if (v.to) { v.g.position.lerp(v.to, Math.min(1, dt * 10)); v.g.rotation.y = v.to.r; v.st.scale.setScalar(1 + v.to.tool * .35); v.g.children[1].position.y = 1.5 + (v.to.drink ? Math.sin(T0 * 20) * .03 : 0); }
   sun.target.position.set(P.x, P.y, P.z); sun.position.set(P.x + 34, P.y + 62, P.z + 26);

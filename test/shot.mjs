@@ -19,7 +19,7 @@ try {
     a('filter', 51, 70); Object.assign(__ozean.P, { x: 101.5, z: 131, y: .6, yaw: 2.55, pitch: -.3  }); });
   await p.waitForTimeout(1500); await p.screenshot({ path: out + '/3anlage.png' });
   await p.keyboard.press('KeyE'); await p.waitForTimeout(500); await p.screenshot({ path: out + '/4laden.png' }); await p.keyboard.press('KeyE');
-  await G(() => { const w = __ozean.solo.w; w.left = 1e7 * .36; w.tick(1); let q = 64; while (!w.waterNear(46, q - 1, 3)) q--; w.act('ich', { a: 'build', t: 'pump', x: 46, z: q, d: 0 }); for (let k = q + 1; k < 70; k++) w.act('ich', { a: 'build', t: 'pipe', x: 46, z: k, d: 0 }); Object.assign(__ozean.P, { x: 105, z: 118, y: 0, yaw: 1.1, pitch: -.2 }); }); await p.waitForTimeout(3500); await p.screenshot({ path: out + '/5tief.png' });
+  await G(() => { const w = __ozean.solo.w; w.left = 1e7 * .36; w.tick(1); let q = 64; while (!w.waterNear(46, q, 3)) q--; w.act('ich', { a: 'build', t: 'pump', x: 46, z: q, d: 0 }); for (let k = q + 1; k < 70; k++) w.act('ich', { a: 'build', t: 'pipe', x: 46, z: k, d: 0 }); Object.assign(__ozean.P, { x: 105, z: 118, y: 0, yaw: 1.1, pitch: -.2 }); }); await p.waitForTimeout(3500); await p.screenshot({ path: out + '/5tief.png' });
   await G(() => { const w = __ozean.solo.w; w.left = .1; w.tick(1); }); await p.waitForTimeout(1500); await p.screenshot({ path: out + '/6ende.png' });
   console.log('Zeichenaufrufe', JSON.stringify(await G(() => __ozean.draw())));
 } finally { await b.close(); srv.kill(); }

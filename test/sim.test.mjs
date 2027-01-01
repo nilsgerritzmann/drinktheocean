@@ -38,6 +38,10 @@ test('Überlauf: Filter zuerst, Rest roh ins Büro', () => {
   for (const d of [[x - 1, Z - 1], [x - 1, Z - 2], [x, Z - 3]]) put(w, 'pump', ...d);
   w.solve(); near(w.flow.litres, 9); near(w.flow.cash, 6 * 3 + 3);
 });
+test('Pumpen nur am Wasser; auf tieferer Terrasse mit Rohr bis nach oben', () => {
+  const w = rich(); assert.equal(w.act('p', { a: 'build', t: 'pump', x: 50, z: 72, d: 0 }), 'Zu weit weg vom Wasser');
+  w.left = TOTAL * .36; w.tick(1); let q = 66; while (!w.waterNear(46, q, 3)) q--; put(w, 'pump', 46, q); for (let k = q + 1; k < Z; k++) put(w, 'pipe', 46, k); w.tick(1); near(w.flow.cash, 3);
+});
 test('Kreise erzeugen weder Geld noch Wasser', () => {
   const w = rich(); w.waterNear = () => true;
   put(w, 'pump', 50, 67); put(w, 'pipe', 51, 67); put(w, 'filter', 52, 67, 1); put(w, 'pipe', 53, 67); put(w, 'pipe', 53, 68); put(w, 'pipe', 52, 68); put(w, 'pipe', 51, 68);
@@ -48,7 +52,7 @@ test('Kreise erzeugen weder Geld noch Wasser', () => {
 test('Konto gemeinsam, Strohhalm persönlich; Abriss erstattet voll', () => {
   const w = rich(); w.players.set('q', { x: 1, z: 1 }); const m = w.money;
   assert.equal(w.act('p', { a: 'tool' }), ''); assert.equal(w.tool('p'), 1); assert.equal(w.tool('q'), 0); assert.ok(w.money < m);
-  const k = w.money; put(w, 'pump', 50, 70); put(w, 'pump', 51, 70); w.act('p', { a: 'remove', x: 50, z: 70 }); w.act('p', { a: 'remove', x: 51, z: 70 }); assert.equal(w.money, k);
+  const k = w.money; put(w, 'filter', 50, 70); put(w, 'filter', 51, 70); w.act('p', { a: 'remove', x: 50, z: 70 }); w.act('p', { a: 'remove', x: 51, z: 70 }); assert.equal(w.money, k);
 });
 test('Unsinnige Eingaben ändern nichts', () => {
   const w = rich(), before = JSON.stringify(w.save(0));
