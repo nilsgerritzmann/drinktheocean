@@ -1,6 +1,7 @@
 import * as T from 'three';
 import { globe as makeGlobe, sizeOf, dirAt, LAND, DEPTH, MAX_CREW } from './globe.js';
 import { STRAWS, MOUTHS, PAILS, GEAR, SKILL, BUILD, UP, ZONES, World, skill, holds, stepCost, total } from './sim.js';
+import { startSound, setMute, play, loop, soundState } from './sound.js';
 const $ = id => document.getElementById(id), ONLINE = !!window.ONLINE;
 const mem = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
 const fmt = (v, d = 0) => {
@@ -211,14 +212,18 @@ const drops = inst(new T.IcosahedronGeometry(.045, 0), mat('#4fdcef', { roughnes
 
 // ---------- Verbindung: Server oder Solo im selben Code
 let send = () => {}, solo = null, emptying = 0, pend = null;
-const gear = g => { if (g.m + g.p < G.m + G.p - .001) emptying = performance.now(); G = g; };
+const gear = g => {
+  if (g.m + g.p < G.m + G.p - .001) { const n = performance.now(); if (n - emptying > 800) { play('dump'); play('coin', { delay: .7 }); } emptying = n; }
+  if ((g.m >= holds(g) - .01 && G.m < holds(G) - .01) || (g.pail && g.pail === G.pail && g.p >= PAILS[g.pail].v - .01 && G.p < PAILS[G.pail].v - .01)) play('full');
+  G = g;
+};
 const handle = m => {
   if (m.k === 'hi') { me = m.id; S = m.s; G = m.g; if (buildPlanet(S.crew) || first) { LEVEL = S.level; home(); } first = false; drawLayout(m.l); hud(); if (m.away) toast(`Während du weg warst: ${fmt(m.away.litres)} Liter weg, ${euro(m.away.money)} verdient`, 0, 9000); }
   else if (m.k === 's') { S = m.s; if (m.p) syncPeers(m.p); }
   else if (m.k === 'g') gear(m.g);
-  else if (m.k === 'l') drawLayout(m.l);
+  else if (m.k === 'l') { const n = layout.size; drawLayout(m.l); if (layout.size > n && performance.now() - placedAt < 1500) play('build', { vary: .1 }); }
   else if (m.k === 'no') toast(m.t, 1);
-  else if (m.k === 'e') for (const e of m.e) { const w = ONLINE ? e.who + ': ' : ''; if (e.k === 'done') finish(); else if (e.k === 'join') toast(e.who + ' ist da'); else if (e.k === 'open') { toast(`Neu im Laden: ${e.n}`, 0, 6000); ding(); } else if (e.k === 'zone') { toast(`Neu aufgetaucht: ${e.n}`, 0, 6000); } else { toast(w + e.n); ding(); } }
+  else if (m.k === 'e') for (const e of m.e) { const w = ONLINE ? e.who + ': ' : ''; if (e.k === 'done') finish(); else if (e.k === 'join') toast(e.who + ' ist da'); else if (e.k === 'open') { toast(`Neu im Laden: ${e.n}`, 0, 6000); play('unlock', { gap: 1500 }); } else if (e.k === 'zone') { toast(`Neu aufgetaucht: ${e.n}`, 0, 6000); play('unlock', { gap: 1500 }); } else { toast(w + e.n); play('buy'); } }
   else if (m.k === 'bye') { closed = true; toast(m.t, 1, 1e9); }
 };
 let closed = false, first = true;
@@ -248,9 +253,12 @@ const saveSolo = () => solo && mem.set('ozean-solo-3', JSON.stringify(solo.w.sav
 setInterval(saveSolo, 5000); addEventListener('pagehide', saveSolo);
 
 // ---------- Ton
-let ac, slurp, mute = mem.get('ozean-stumm') === '1';
-function audio() { if (ac) return; try { ac = new AudioContext(); } catch { return; } const b = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (.5 + .5 * Math.sin(i / 900 + Math.sin(i / 5000) * 4)); const s = ac.createBufferSource(); s.buffer = b; s.loop = true; const f = ac.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 900; f.Q.value = 3; slurp = ac.createGain(); slurp.gain.value = 0; s.connect(f).connect(slurp).connect(ac.destination); s.start(); }
-function ding() { if (!ac || mute) return; [880, 1320].forEach((f, i) => { const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + i * .08; o.frequency.value = f; g.gain.setValueAtTime(.08, t); g.gain.exponentialRampToValueAtTime(.001, t + .25); o.connect(g).connect(ac.destination); o.start(t); o.stop(t + .26); }); }
+let mute = mem.get('ozean-stumm') === '1', placedAt = 0;setMute(mute);
+function ambience() { // Meer und Pumpen: je näher, desto lauter
+  const on = playing && S, sea = !on || S.level <= -DEPTH ? 0 : globe ? .4 : Math.max(.25, 1 - Math.max(0, eye - LEVEL) / 14); let d = 1e9;
+  if (on && !globe) for (const b of layout.values()) if (b.t === 'pump' && b.q > 0) d = Math.min(d, dist(P.c, b.i));
+  loop('sea', sea); loop('pump', Math.max(0, 1 - d / 16) ** 2);
+}
 
 
 // ---------- Oberfläche
@@ -284,7 +292,7 @@ function shop() {
   for (const k in BUILD) { const b = BUILD[k], l = !open(b.at), r = offer(k, () => send({ a: 'part', t: k }), { pic: k, name: `${b.pack > 1 ? b.pack + ' × ' : ''}${b.name}`, info: b.info, who: 'Bauteil fürs Inventar', cost: partCost(k) * b.pack, lock: l, at: b.at, hide: l && !lock.includes(b) }); if (!r.back) { r.back = el('button', 'back', ''); r.back.onclick = () => send({ a: 'sell', t: k }); r.d.append(r.back); } r.back.hidden = !(G.inv[k] > 0); text(r.back, `${G.inv[k]} dabei, zurückgeben`); }
 }
 function openShop(on) { $('shop').hidden = !on; if (on) { shop(); document.exitPointerLock?.(); } else lock(); }
-$('close').onclick = () => openShop(false); $('back').onclick = () => { home(); openShop(false); }; const sound = () => { mute = !mute; mem.set('ozean-stumm', mute ? '1' : '0'); text($('sound'), mute ? 'Ton an' : 'Ton aus'); }; text($('sound'), mute ? 'Ton an' : 'Ton aus'); $('sound').onclick = sound;
+$('close').onclick = () => openShop(false); $('back').onclick = () => { home(); openShop(false); }; const sound = () => { mute = !mute; setMute(mute); mem.set('ozean-stumm', mute ? '1' : '0'); text($('sound'), mute ? 'Ton an' : 'Ton aus'); }; text($('sound'), mute ? 'Ton an' : 'Ton aus'); $('sound').onclick = sound;
 $('invite').hidden = !ONLINE; $('invite').onclick = async () => { try { await navigator.clipboard.writeText(location.href); text($('invite'), 'Kopiert. Schick ihn deinen Freunden'); } catch { text($('invite'), location.href); } };
 $('reset').onclick = () => { saveSolo(); location.href = location.pathname + '?neu'; };
 function finish() { $('endtext').textContent = `${fmt(total(S.crew))} Liter, ausgetrunken in ${fmt(S.time / 3600, 1)} Stunden. Auf der anderen Seite der Erde liegt ein Stöpsel. Das hätte auch schneller gehen können.`; $('end').hidden = false; document.exitPointerLock?.(); }
@@ -362,7 +370,7 @@ $('new').onclick = () => { if (ONLINE) { location.href = location.pathname; retu
 $('old').onclick = () => { location.href = location.pathname + '?w=' + mem.get('ozean-welt'); };
 if (!ONLINE) { const s = !fresh && mine3(); if (s) { const w = new World({ ...s, last: Date.now() }); known = { crew: w.crew, share: w.share }; } startScreen(); }
 else { startScreen(); const w = url.searchParams.get('w'); if (w) fetch('welt?w=' + encodeURIComponent(w)).then(r => r.json()).then(k => { if (!k || playing) return; known = k; crewPick = k.crew; startScreen(); if (buildPlanet(k.crew)) home(); }).catch(() => {}); }
-$('go').onsubmit = e => { e.preventDefault(); clearTimeout(rebuild); const name = $('name').value.trim() || 'Gast'; mem.set('ozean-name', name); mem.set('ozean-leute', crewPick); audio(); ac?.resume?.(); $('name').blur(); $('start').hidden = true; $('hud').hidden = false; playing = true; if (touch) document.documentElement.requestFullscreen?.({ navigationUI: 'hide' })?.catch(() => {}); if (ONLINE) connect(name); else { startSolo(fresh); if (fresh) history.replaceState(null, '', location.pathname); } lock(); };
+$('go').onsubmit = e => { e.preventDefault(); clearTimeout(rebuild); const name = $('name').value.trim() || 'Gast'; mem.set('ozean-name', name); mem.set('ozean-leute', crewPick); startSound(); $('name').blur(); $('start').hidden = true; $('hud').hidden = false; playing = true; if (touch) document.documentElement.requestFullscreen?.({ navigationUI: 'hide' })?.catch(() => {}); if (ONLINE) connect(name); else { startSolo(fresh); if (fresh) history.replaceState(null, '', location.pathname); } lock(); };
 $('name').value = mem.get('ozean-name') || ''; $('mode').textContent = ONLINE ? 'Wer diesen Link öffnet, landet in derselben Welt.' : location.hostname.endsWith('.github.io') ? 'Testseite. Hier spielst du allein, dein Stand bleibt in diesem Browser.' : 'Solo-Version. Dein Stand wird in diesem Browser gespeichert.'; if (ONLINE && !url.searchParams.has('w')) $('mode').textContent = 'Nach dem Start kopierst du im Laden den Link für deine Freunde.';
 window.claude?.hot?.snapshot?.(() => { saveSolo(); return {}; });
 
@@ -393,7 +401,7 @@ function interact() {
       if (t === 'hammer') { if (b) send({ a: 'remove', i }); else if (!drag) toast('Hier steht nichts', 1, 900); lastCell = i; }
       else if (!drag || t === 'pipe' || t === 'belt') {
         let d = facing(i); if (drag && t === 'belt') for (let s = 0; s < 4; s++) if (NB[prev * 4 + s] === i) { send({ a: 'turn', i: prev, d: s }); d = (BACK[prev * 4 + s] + 2) % 4; }
-        if (!b) send({ a: 'build', t, i, d }); lastCell = i;
+        if (!b) { placedAt = performance.now(); send({ a: 'build', t, i, d }); } lastCell = i;
       }
     }
   }
@@ -433,16 +441,16 @@ function frame(now) {
   const k = use === 2; hand.position.y = use === 1 ? Math.sin(T0 * 22) * .012 : k ? -.12 + Math.sin(T0 * 7) * .1 : Math.sin(T0 * 2) * .006; hand.rotation.x = use === 1 ? -.12 : k ? Math.sin(T0 * 7) * .15 : 0;
   if (down && on) seen = true; if (tap && seen) { tap = 0; down = false; lastCell = null; ray = null; }
   drops.count = 0; const spit = now - emptying < 250 && on && !globe; if (use || spit) { const n = P.n, sz = .5 + Math.min(4, (use ? G.straw : G.mouth) * .35), a = use ? aim.at : cam.position.clone().addScaledVector(dir, 3).addScaledVector(n, -1.4), m = cam.position.clone().addScaledVector(dir, .5).addScaledVector(n, -.35), o = V(); for (let i = 0; i < 22; i++) { const q = (T0 * 1.6 + i / 22) % 1; o.lerpVectors(a, m, use ? q : 1 - q).addScaledVector(n, spit ? Math.sin(q * 3.1) * .5 : 0).addScaledVector(P.f, Math.sin(i * 9) * .1); setM(drops, null, o.x, o.y, o.z, 0, sz, sz, sz, '#ffffff'); } flushI(drops); }
-  if (slurp) slurp.gain.value += (((use || spit) && !mute ? .12 : 0) - slurp.gain.value) * .2;
+  loop('slurp', use ? 1 : 0);
   LEVEL += ((S ? S.level : 0) - LEVEL) * Math.min(1, dt * 3); seaU.t.value = T0; seaU.r.value = RAD + LEVEL; $('under').style.opacity = on && !globe && eye + 1.62 < LEVEL ? .55 : 0;
   for (const f of float) { const swim = HG[f.c] < LEVEL - .2, h = swim ? LEVEL : HG[f.c] + .3; f.h += (h - f.h) * Math.min(1, dt * 3); up(f.c, f.g.position).multiplyScalar(RAD + f.h + (swim ? Math.sin(T0 * 1.3 + f.p) * .05 : 0)); f.g.quaternion.copy(f.q); if (swim) { f.g.rotateX(Math.sin(T0 * 1.1 + f.p) * .09); f.g.rotateZ(Math.cos(T0 * .9 + f.p) * .09); } }
   sky.rotation.y = T0 * .006; for (const g of gulls) { const a = T0 * (.16 + g.i * .03) + g.i * 2, th = (20 + g.i * 6) / RAD; g.g.position.setFromSphericalCoords(RAD + 9 + g.i * 2 + Math.sin(T0 + g.i), th, a); g.g.up.copy(g.g.position).normalize(); g.g.lookAt(V().setFromSphericalCoords(RAD + 9 + g.i * 2, th, a + .1)); g.L.rotation.z = -Math.sin(T0 * 6 + g.i) * .45; g.Q.rotation.z = -g.L.rotation.z; }
   for (const m of machines.values()) { if (m.s < 1) m.s = Math.min(1, m.s + dt * 5); if (m.b.q > 0) m.run += dt; if (m.bad) m.warn.position.copy(m.up).multiplyScalar(RAD + HG[m.i] + 3.9 + Math.sin(T0 * 4) * .15); } pace(dt); drawMachines(); drawDeco(); for (const a of avatars.values()) if (a.to) a.pose(a.to.straw, a.to.mouth, a.to.full, a.to.pail, dt);
   drawHoses(now); crates.count = 0; const q = T0 * .9 % 1; for (const b of beltRun) { D.matrix.copy(b.m).setPosition(b.a.x + (b.b.x - b.a.x) * q, b.a.y + (b.b.y - b.a.y) * q, b.a.z + (b.b.z - b.a.z) * q); if (crates.count < MAXI) { crates.setMatrixAt(crates.count, D.matrix); crates.setColorAt(crates.count++, K.set(b.c)); } } if (beltRun.length) flushI(crates);
   for (const v of avatars.values()) if (v.to) { v.g.position.lerp(v.to.p, Math.min(1, dt * 10)); by.copy(v.g.position).normalize(); bz.copy(v.to.f).negate(); bx.crossVectors(by, bz).normalize(); bz.crossVectors(bx, by); view.makeBasis(bx, by, bz); v.g.quaternion.setFromRotationMatrix(view); v.st.scale.setScalar(1 + v.to.straw * .35); v.g.children[1].position.y = 1.5 + (v.to.use ? Math.sin(T0 * 20) * .03 : 0); }
-  if (on && now - tHud > 120) { tHud = now; hud(); } if (on) compass(); if (on && now - tPos > 100) { tPos = now; send({ a: 'pos', p: P.n.clone().multiplyScalar(RAD + P.alt).toArray().map(v => +v.toFixed(3)), f: P.f.toArray().map(v => +v.toFixed(3)), u: use, t: target }); }
+  if (on && now - tHud > 120) { tHud = now; hud(); ambience(); } if (on) compass(); if (on && now - tPos > 100) { tPos = now; send({ a: 'pos', p: P.n.clone().multiplyScalar(RAD + P.alt).toArray().map(v => +v.toFixed(3)), f: P.f.toArray().map(v => +v.toFixed(3)), u: use, t: target }); }
   R.render(scene, cam);
 }
 buildPlanet(crewPick); home(); const size = () => { R.setSize(innerWidth, innerHeight, false); cam.aspect = aspect(); cam.fov = aspect() < 1 ? 86 : 72; cam.updateProjectionMatrix(); }; addEventListener('resize', size); size();
 icons(); requestAnimationFrame(frame);
-window.__ozean = { P, cam, aim, V, up, side, wet, ground, home, stick, get shore() { return shore; }, get at() { return at; }, get g() { return { RAD, GRID, CELLS, OFFICE, START, H, cellAt, dist }; }, get S() { return S; }, get G() { return G; }, get layout() { return layout; }, get solo() { return solo; }, slot: pickSlot, globe: setGlobe, draw: () => R.info.render };
+window.__ozean = { sound: soundState, P, cam, aim, V, up, side, wet, ground, home, stick, get shore() { return shore; }, get at() { return at; }, get g() { return { RAD, GRID, CELLS, OFFICE, START, H, cellAt, dist }; }, get S() { return S; }, get G() { return G; }, get layout() { return layout; }, get solo() { return solo; }, slot: pickSlot, globe: setGlobe, draw: () => R.info.render };

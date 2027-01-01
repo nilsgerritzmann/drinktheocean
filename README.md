@@ -16,6 +16,7 @@ Beim Anlegen einer Welt wählt man, für wie viele Leute sie gedacht ist. Davon 
 | `public/natur.js` | Sand, Meer und Himmel |
 | `public/globe.js` | Erdkugel: Felder, Nachbarn, Gelände |
 | `public/client.js` | 3D-Darstellung, Steuerung, Oberfläche |
+| `public/sound.js`, `public/sounds/` | Geräusche, alle CC0 |
 | `server.js` | Welten, Mitspieler, Speichern |
 
 ## Neues Modell im Treibgut-Look
