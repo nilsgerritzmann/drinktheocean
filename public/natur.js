@@ -1,6 +1,6 @@
 // Sand, Meer und Himmel. Am Handy mit der Hälfte der Bildzugriffe. Alle drei teilen sich ein kachelbares Rauschbild, das von drei Seiten auf die Kugel gelegt wird (keine Nähte).
 import * as T from 'three';
-import { LOW } from './stil.js';
+import { LOW, WIND } from './stil.js';
 const N = 256, noise = (() => { // rg = Neigung, b = Höhe, a = Lichtnetz
   let s = 3; const r = () => (s = s * 16807 % 2147483647) / 2147483647, lat = n => { const g = Float32Array.from({ length: n * n }, r), f = t => t * t * (3 - 2 * t); return (x, y) => { x *= n; y *= n; const a = Math.floor(x), b = Math.floor(y), u = f(x - a), v = f(y - b), q = (i, j) => g[(j % n + n) % n * n + (i % n + n) % n]; return (q(a, b) * (1 - u) + q(a + 1, b) * u) * (1 - v) + (q(a, b + 1) * (1 - u) + q(a + 1, b + 1) * u) * v; }; };
   const o = [lat(7), lat(13), lat(29)], p = [lat(9), lat(10)], H = new Float32Array(N * N), d = new Uint8Array(N * N * 4);
@@ -8,8 +8,8 @@ const N = 256, noise = (() => { // rg = Neigung, b = Höhe, a = Lichtnetz
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const i = y * N + x, h = H[i], k = i * 4; d[k] = 128 + Math.max(-127, Math.min(127, (h - H[y * N + (x + 1) % N]) * 1500)); d[k + 1] = 128 + Math.max(-127, Math.min(127, (h - H[(y + 1) % N * N + x]) * 1500)); d[k + 2] = h * 255; d[k + 3] = 255 * Math.max(0, 1 - Math.abs(p[0](x / N, y / N) - p[1](x / N, y / N)) * 9); }
   const t = new T.DataTexture(d, N, N); t.wrapS = t.wrapT = T.RepeatWrapping; t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t;
 })();
-export const U = { uT: { value: 0 }, uR: { value: 1 }, uLevel: { value: 0 }, uSun: { value: new T.Vector3(0, 1, 0) }, uNoise: { value: noise }, uFar: { value: 0 } };
-const TRI = `uniform float uT,uR,uLevel,uFar;uniform vec3 uSun;uniform sampler2D uNoise;
+export const U = { uT: WIND, uR: { value: 1 }, uLevel: { value: 0 }, uSun: { value: new T.Vector3(0, 1, 0) }, uNoise: { value: noise }, uFar: { value: 0 }, uDay: { value: 1 }, uDusk: { value: 0 }, uHor: { value: new T.Color() }, uMid: { value: new T.Color() }, uZen: { value: new T.Color() } };
+const TRI = `uniform float uT,uR,uLevel,uFar,uDay;uniform vec3 uHor,uZen;uniform vec3 uSun;uniform sampler2D uNoise;
 // xyz = Neigung in der Welt, w = Höhe
 vec4 tri(vec3 p,vec3 b,out float net){vec4 x=texture2D(uNoise,p.yz),y=texture2D(uNoise,p.xz),z=texture2D(uNoise,p.xy);net=x.a*b.x+y.a*b.y+z.a*b.z;vec2 X=x.xy*2.-1.,Y=y.xy*2.-1.,Z=z.xy*2.-1.;return vec4(Y.x*b.y+Z.x*b.z,X.x*b.x+Z.y*b.z,X.y*b.x+Y.y*b.y,x.b*b.x+y.b*b.y+z.b*b.z);}
 vec3 blend3(vec3 n){vec3 b=pow(abs(n),vec3(4.));return b/(b.x+b.y+b.z);}
@@ -22,12 +22,14 @@ landM.onBeforeCompile = s => {
   s.fragmentShader = 'varying vec3 vW;\n' + TRI + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
    vec3 nn=normalize(vW),bb=blend3(nn);float net,net2,hh=length(vW)-uR-uLevel;vec4 g1=tri(vW*.045,bb,net),g2=${LOW ? 'g1;net2=net' : 'tri(vW*.31,bb,net2)'};
    diffuseColor.rgb*=.8+.24*g1.w+.2*g2.w;
+   ${LOW ? '' : 'float nc;vec3 cp=vW*.0065+vec3(uT*.0011,0.,uT*.0008);float cl=tri(cp,bb,nc).w;if(uFar<.5)diffuseColor.rgb*=mix(vec3(.74,.77,.84),vec3(1.03),smoothstep(.4,.56,cl));float vd=length(vW-cameraPosition);vec4 fine=vd<26.?tri(vW*1.7,bb,nc):vec4(0.,0.,0.,.5);fine*=vd<26.?1.:1.;fine.xyz*=smoothstep(26.,4.,vd);diffuseColor.rgb*=1.+(fine.w-.5)*.22*smoothstep(26.,4.,vd);'}
    float dry=smoothstep(.02,.7,hh+(g1.w-.5)*.5);diffuseColor.rgb*=mix(vec3(.74,.67,.6),vec3(1.),dry);
    if(hh<.3&&uFar<.5){float w2=smoothstep(0.,-.35,hh);vec3 deep=mix(vec3(.13,.5,.52),vec3(.02,.13,.25),smoothstep(1.,12.,-hh));
     diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.62,.95,.95)*.6+deep*.4,w2*(.35+.65*smoothstep(0.,6.,-hh)));
     vec4 g3=tri(vW*.13+vec3(uT*.012,-uT*.009,uT*.01),bb,net);diffuseColor.rgb+=net*net*.3*w2*smoothstep(7.,.3,-hh)*vec3(.8,1.,.9);
     float wash=.05+.07*sin(uT*.9+g1.w*22.);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.95,1.,.97),.85*smoothstep(.07,.0,abs(hh-wash))*smoothstep(.3,.55,g2.w+.12));}`)
-  .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal=normalize(normal+(viewMatrix*vec4(g2.xyz*.38+g1.xyz*.22,0.)).xyz);');
+  .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\nnormal=normalize(normal+(viewMatrix*vec4(g2.xyz*.38+g1.xyz*.22${LOW ? '' : '+fine.xyz*.3'},0.)).xyz);`)
+  .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(.3,.95,max(dry,smoothstep(-.02,-.25,hh)));');
 };
 
 // ---------- Meer: Wellen, Spiegelung von Himmel und Sonne, am Ufer klar und türkis, draußen tief blau. ground = Bodenhöhe unter der Stelle
@@ -40,18 +42,21 @@ void main(){vec3 w=position*(uR+uLevel);w+=position*(.055*sin(w.x*.6+uT*1.4)+.05
   fragmentShader: `varying float vG;varying vec3 vW;
 ${TRI}
 #include <fog_pars_fragment>
+#ifndef USE_FOG
+const vec3 fogColor=vec3(0.);const float fogNear=1.,fogFar=2.;
+#endif
 void main(){
  vec3 n=normalize(vW),b=blend3(n),ry=normalize(vW-cameraPosition);float d=max(0.,uLevel-vG),view=length(vW-cameraPosition),net,net2;
  vec3 k=mix(vec3(.27,.78,.66),vec3(.03,.42,.5),smoothstep(0.,4.,d));k=mix(k,vec3(.008,.13,.3),smoothstep(3.,17.,d));
- if(!gl_FrontFacing){gl_FragColor=vec4(k*.9+.05,.55);
- #include <colorspace_fragment>
- return;}
  vec4 A=tri(vW*.052+vec3(uT*.011,uT*.008,-uT*.009),b,net),B=${LOW ? 'A.yzxw;net2=net' : 'tri(vW*.17-vec3(uT*.021,-uT*.016,uT*.019),b,net2)'};
  float amp=mix(.5*exp(-view*.02)+.07,.12,uFar);vec3 N=normalize(n+(A.xyz*.55+B.xyz)*amp);
- k*=.82+.38*(A.w*.5+B.w*.5);float day=mix(1.,.3+.8*max(0.,dot(n,uSun)),uFar);
+ if(!gl_FrontFacing){vec3 M=normalize(n+(A.xyz*.5+B.xyz)*.22);float c=dot(ry,M),win=smoothstep(.56,.74,c);vec3 w=mix(fogColor*1.15+vec3(.05,.16,.15)*(A.w+net2*.8)*uDay,uHor*.55+uZen*.5+vec3(1.,.95,.8)*pow(max(dot(ry,normalize(uSun+(A.xyz+B.xyz)*.35)),0.),60.)*1.6*uDay,win);float ff=smoothstep(fogNear,fogFar*1.1,view);gl_FragColor=vec4(mix(w,fogColor,ff),.97);
+ #include <colorspace_fragment>
+ return;}
+ k*=.82+.38*(A.w*.5+B.w*.5);float day=mix(.3+.7*uDay,.16+.94*smoothstep(-.1,.5,dot(n,uSun)),uFar);
  float fr=.03+.6*pow(1.-clamp(dot(N,-ry),0.,1.),4.);vec3 rf=reflect(ry,N);float up=abs(dot(rf,n));
- k=mix(k,mix(vec3(.6,.82,.86),vec3(.09,.38,.72),smoothstep(.04,.7,up)),fr*smoothstep(0.,.8,d)*mix(1.,.55,uFar));
- float sp=max(dot(rf,uSun),0.);k=k*day+vec3(1.,.88,.62)*(pow(sp,240.)*1.1+pow(sp,20.)*.1);
+ k=mix(k,mix(uHor,uZen*1.3,smoothstep(.04,.7,up))/max(.3,mix(1.,.3+.7*uDay,1.-uFar)),fr*smoothstep(0.,.8,d)*mix(1.,.55,uFar));
+ float sp=max(dot(rf,uSun),0.);k=k*day+vec3(1.,.88,.62)*mix(smoothstep(-.1,.1,dot(n,uSun)),1.,uFar)*(pow(sp,240.)*2.6+pow(sp,20.)*.1);
  float al=max(mix(.42,.95,smoothstep(0.,3.6,d)),fr);if(uFar>.5)al=mix(.75,.98,smoothstep(0.,3.,d));
  gl_FragColor=vec4(k,al);
  #include <colorspace_fragment>
@@ -60,9 +65,23 @@ void main(){
 Object.assign(seaM.uniforms, U);
 
 // ---------- Himmel über dem Spieler, mit Sonnenschein
-export const HORIZON = '#cfe9ea';
-export const dome = new T.Mesh(new T.SphereGeometry(1400, 24, 16), new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, depthTest: false, uniforms: { uUp: { value: new T.Vector3(0, 1, 0) }, uSun: U.uSun, h: { value: new T.Color(HORIZON) }, m: { value: new T.Color('#7cc4ea') }, z: { value: new T.Color('#2b86cf') } },
+export const HORIZON = '#bfe3ec';
+export const dome = new T.Mesh(new T.SphereGeometry(1400, 24, 16), new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, depthTest: false, uniforms: { env: { value: 0 }, uUp: { value: new T.Vector3(0, 1, 0) }, uSun: U.uSun, h: U.uHor, m: U.uMid, z: U.uZen, uDusk: U.uDusk, uDay: U.uDay },
   vertexShader: 'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-  fragmentShader: `varying vec3 d;uniform vec3 uUp,uSun,h,m,z;void main(){vec3 n=normalize(d);float y=dot(n,uUp),s=max(0.,dot(n,uSun));vec3 k=mix(h,m,smoothstep(-.02,.28,y));k=mix(k,z,smoothstep(.2,.95,y));k+=vec3(1.,.85,.55)*(pow(s,700.)*2.+pow(s,24.)*.16);gl_FragColor=vec4(k,1.);
+  fragmentShader: `varying vec3 d;uniform vec3 uUp,uSun,h,m,z;uniform float env,uDusk,uDay;void main(){vec3 n=normalize(d);float y=dot(n,uUp),s=max(0.,dot(n,uSun));vec3 k=mix(h,m,smoothstep(-.04,.2,y));k=mix(k,z,smoothstep(.12,.8,y));k=mix(k,mix(vec3(1.,.36,.13),vec3(.85,.3,.42),smoothstep(0.,.35,y)),uDusk*(.25+.6*pow(s,3.))*smoothstep(.55,-.05,y));if(env>.5)k=mix(k,vec3(.62,.47,.27),smoothstep(.02,-.2,y));k+=vec3(1.,.85,.55)*(pow(s,1600.)*6.+pow(s,24.)*.16)*(.25+.75*uDay)*smoothstep(-.25,-.1,dot(uSun,uUp));float mo=dot(n,-uSun);k+=(1.-uDay)*(1.-env)*(vec3(.95,.97,1.)*1.3*smoothstep(.9989,.9993,mo)+vec3(.25,.35,.55)*pow(max(mo,0.),60.)*.5);gl_FragColor=vec4(k,1.);
 #include <colorspace_fragment>
 }` })); dome.renderOrder = -10; dome.frustumCulled = false;
+
+// Himmel und Sand als Umgebungslicht, einmal fotografiert. Wird mit dem Spieler um die Kugel gedreht
+export function skyLight(R, sun) { const s = new T.Scene(), d = dome.clone(), m = dome.material.clone(); m.uniforms.env.value = 1; m.uniforms.uSun = { value: sun }; d.material = m; d.scale.setScalar(.05); s.add(d); const g = new T.PMREMGenerator(R), t = g.fromScene(s, .03, .1, 200).texture; g.dispose(); m.dispose(); return t; }
+// Wolken: Ränder laufen weich aus
+export const cloudM = new T.MeshStandardMaterial({ color: '#ffffff', emissive: '#c9e4f2', emissiveIntensity: .55, roughness: 1, fog: false, transparent: !LOW, depthWrite: LOW, envMapIntensity: .4 });
+if (!LOW) cloudM.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', 'float rim=abs(dot(normalize(vNormal),normalize(vViewPosition)));diffuseColor.a=smoothstep(.05,.75,rim)*.9;\n#include <opaque_fragment>'); };
+
+// Tageszeit: e = Höhe der Sonne über dem Standort (-1 bis 1). Liefert { day, dusk } und stellt die Himmelsfarben ein
+const C3 = (...l) => l.map(c => new T.Color(c)), DAY = C3(HORIZON, '#63b9ea', '#1f7fcd'), NIGHT = C3('#27466b', '#152c50', '#0b1a38'), sm = T.MathUtils.smoothstep;
+export function daytime(e) { const day = sm(e, -.14, .22), dusk = Math.exp(-(((e - .03) / .17) ** 2)); [U.uHor, U.uMid, U.uZen].forEach((u, i) => u.value.copy(NIGHT[i]).lerp(DAY[i], day)); U.uHor.value.lerp(WARMTH, dusk * .35); U.uDay.value = day; U.uDusk.value = dusk; return { day, dusk }; }
+const WARMTH = new T.Color('#f2a277'); daytime(1);
+
+// Unter Wasser: je tiefer, desto dunkler und enger. Liefert die Farbe der Ferne
+const SHALLOW = new T.Color('#2aa7b5'), ABYSS = new T.Color('#05304f'); export const murkColor = (deep, out) => out.copy(SHALLOW).lerp(ABYSS, Math.min(1, deep / 15)).multiplyScalar(.25 + .75 * U.uDay.value);

@@ -13,7 +13,10 @@ Beim Anlegen einer Welt wählt man, für wie viele Leute sie gedacht ist. Davon 
 | `public/sim.js` | Spielregeln und alle Zahlen, gemeinsam für Server und Solo |
 | `public/stil.js` | Treibgut-Baukasten: Farben, Oberflächen, Bretter, Seile, Fässer |
 | `public/modelle.js` | Alle Modelle: Maschinen, Bude, Strohhalme, Eimer, Figur, Pflanzen, Fundsachen |
-| `public/natur.js` | Sand, Meer und Himmel |
+| `public/natur.js` | Sand, Meer, Himmel, Wolken und Tageszeit |
+| `public/bild.js` | Nachbearbeitung: Leuchten, Sonnenstrahlen, Schatten in Ecken, Bewegungsunschärfe |
+| `public/kamera.js` | Kamerabewegung beim Laufen, Landen, Schwimmen |
+| `public/tauchen.js` | Schwebeteilchen und Luftblasen unter Wasser |
 | `public/globe.js` | Erdkugel: Felder, Nachbarn, Gelände |
 | `public/client.js` | 3D-Darstellung, Steuerung, Oberfläche |
 | `public/sound.js`, `public/sounds/` | Geräusche, alle CC0 |

@@ -18,8 +18,15 @@ const atlas = canvas(1024, 1024, (g, w, h) => {
   clip(.85, 1, W => { for (let y = 0; y < 32; y++) for (let x = 0; x < 5; x++) { g.fillStyle = (x + y) % 2 ? '#d8b878' : '#fff3d2'; g.fillRect(x * W / 5 + 1, y * 32 + 2, W / 5 - 2, 28); } });
 }); atlas.wrapT = T.RepeatWrapping;
 const surface = o => LOW ? new T.MeshLambertMaterial(o) : new T.MeshStandardMaterial({ roughness: .78, ...o });
-export const PAINT = surface({ vertexColors: true, map: atlas }), GLOW = surface({ vertexColors: true, map: atlas, emissive: '#5fe8ff', emissiveIntensity: .35 });
-export const WARM = new T.MeshBasicMaterial({ color: '#ffdf9c' }); // Lampen
+export const WIND = { value: 0 }; // Sekunden, bewegt Blätter und Wasser
+const grain = LOW ? {} : { bumpMap: atlas, bumpScale: 1.6 };
+export const PAINT = surface({ vertexColors: true, map: atlas, ...grain }), GLOW = surface({ vertexColors: true, map: atlas, emissive: '#5fe8ff', emissiveIntensity: .35 });
+export const LEAFY = surface({ vertexColors: true, map: atlas }); // wie PAINT, wiegt sich im Wind: Stamm biegt sich, Blätter zittern
+LEAFY.onBeforeCompile = s => { s.uniforms.wind = WIND; s.vertexShader = 'uniform float wind;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+#ifdef USE_INSTANCING
+ float ph=instanceMatrix[3].x*.35+instanceMatrix[3].z*.27,gu=.65+.35*sin(wind*.37+ph*.3);transformed.x+=position.y*position.y*.008*gu*sin(wind*1.1+ph);transformed.z+=position.y*position.y*.005*gu*sin(wind*.9+ph*1.7);transformed.y+=length(position.xz)*.045*gu*sin(wind*2.6+ph+position.x*1.7+position.z*2.1);
+#endif`); };
+export const WARM = new T.MeshBasicMaterial({ color: new T.Color('#ffdf9c').multiplyScalar(LOW ? 1 : 2.2) }); // Lampen
 
 // ---------- Farben. k sagt, welcher Streifen auf das Teil kommt
 export const mat = (c, k = '', o = {}) => { const m = surface({ color: c, ...o }); m.userData.k = k; return m; };
