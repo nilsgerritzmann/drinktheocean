@@ -341,7 +341,7 @@ addEventListener('keydown', e => {
 });
 addEventListener('keyup', e => { key[e.code] = false; }); addEventListener('blur', () => { for (const k in key) key[k] = false; down = false; });
 $('go').onsubmit = e => { e.preventDefault(); const name = $('name').value.trim() || 'Gast'; mem.set('ozean-name', name); audio(); $('start').hidden = true; $('hud').hidden = false; playing = true; ONLINE ? connect(name) : startSolo(); lock(); };
-$('name').value = mem.get('ozean-name') || ''; $('mode').textContent = ONLINE ? 'Wer diesen Link öffnet, landet in derselben Welt.' : matchMedia('(pointer:coarse)').matches ? 'Bitte am Computer spielen, am Handy fehlt noch die Steuerung.' : 'Solo-Version. Dein Stand wird in diesem Browser gespeichert.';
+$('name').value = mem.get('ozean-name') || ''; $('mode').textContent = ONLINE ? 'Wer diesen Link öffnet, landet in derselben Welt.' : matchMedia('(pointer:coarse)').matches ? 'Bitte am Computer spielen, am Handy fehlt noch die Steuerung.' : location.hostname.endsWith('.github.io') ? 'Testseite. Hier spielst du allein, dein Stand bleibt in diesem Browser.' : 'Solo-Version. Dein Stand wird in diesem Browser gespeichert.';
 window.claude?.hot?.snapshot?.(() => { saveSolo(); return {}; });
 
 // ---------- Zielen und Bauen
