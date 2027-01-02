@@ -7,7 +7,7 @@ const PI = Math.PI, { sin, cos } = Math;
 const brass = shiny(mat('#e0aa3e'), 1, .26), gold = shiny(mat('#ffbe3a'), 1, .18), chrome = shiny(mat('#cfdde2'), 1, .14), navy = mat('#34566b'), navyL = mat('#4b7288'), rubber = mat('#35434d'), glow = mat('#9ff4ff');
 
 // Welche Verbesserung gehört zu welcher Maschine
-const BY = { pump: 'pump', dive: 'pump', big: 'pump', storm: 'power', fine: 'mach', wind: 'power', solar: 'power', battery: 'power', electro: 'power', filter: 'mach', desal: 'mach', fizz: 'mach', lemo: 'mach', bottle: 'mach', belt: 'mach', station: 'price', camel: 'camel' };
+const BY = { pump: 'pump', dive: 'pump', big: 'pump', storm: 'power', fine: 'mach', wind: 'power', solar: 'power', battery: 'power', electro: 'power', filter: 'mach', desal: 'mach', fizz: 'mach', lemo: 'mach', salin: 'mach', gush: 'mach', brew: 'mach', bottle: 'mach', belt: 'mach', station: 'price', camel: 'camel' };
 export const step = (up, k) => Math.max(0, Math.min(10, up?.[k] | 0));
 export const levelOf = (t, up) => t === 'camel' ? step(up, 'camel') + step(up, 'hump') * 11 : BY[t] ? step(up, BY[t]) : 0;
 
@@ -53,6 +53,10 @@ function badge(n, top) {
   const m = n > 9 ? gold : n > 6 ? brass : n > 3 ? chrome : M.copper, g = group(cyl(.03, .035, top, wood(3), 0, top / 2, 0, 7), cyl(.27, .27, .07, m, 0, top, 0, 20, PI / 2)), c = new T.CircleGeometry(.21, 18), uv = c.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, .5 + (uv.getX(i) - .5) * .25);
   for (const k of [0, 1]) { const p = mesh(c, plateM(n + ''), 0, top, k ? -.038 : .038, 0, k * PI); p.castShadow = false; g.add(p); } if (n > 9) for (const k of [-1, 0, 1]) g.add(cone(.055, .17, gold, k * .12, top + .31 - Math.abs(k) * .04, 0, 0, 0, -k * .3, 5)); return g;
 }
+// Große Anlagen: vorläufig das kleine Modell, größer und mit allen Anbauten
+const grow = (f, k) => (...a) => { const g = f(...a); for (const o of g.children) if (Math.abs(o.position.y - .45) > .01 || Math.abs(o.position.z) < .85) { o.scale.multiplyScalar(k); o.position.multiplyScalar(k); } return g; }; // Stutzen bleiben auf Rohrhöhe
+const WIDE = 1.3;
+for (const [t, s] of [['salin', 'desal'], ['gush', 'fizz'], ['brew', 'lemo']]) { ADD[t] = ADD[s]; MOVE[t] = Object.fromEntries(Object.entries(MOVE[s] || {}).map(([k, f]) => [k, (o, ...a) => { f(o, ...a); if (k === 'steam') o.scale.multiplyScalar(WIDE); if (k !== 'stir') o.position.y *= WIDE; }])); MAKE[t] = grow(MAKE[s], WIDE); }
 for (const t in BY) { const f = { big, storm, fine }[t] || MAKE[t]; MAKE[t] = (lv = 0) => {
   const g = f(), c = t === 'camel', n = c ? lv % 11 : lv, hump = c ? lv / 11 | 0 : 0, u = g.userData || {}; if (!lv) return g;
   refine(g, c ? hump : n); (ADD[t] || []).forEach((add, i) => { if (n >= i * 2 + 2) add(g, u); }); if (hump) load(g, hump); if (n >= 4) for (const o of g.children) if (o.name === 'pfeil') o.position.y += .7; if (!c && t !== 'belt') g.add(at(badge(n, 1.55), .86, 0, .86)); return g; }; }

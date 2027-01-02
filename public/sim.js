@@ -37,16 +37,19 @@ export const BUILD = {
   valve:   { name: 'Ventil', cost: 200, grow: 1, at: 2.9, rate: 24, pack: 1, info: 'Teilt ein Rohr auf drei Ausgänge auf, in Prozent einstellbar' },
   battery: { name: 'Batterie', cost: 700, grow: 1.1, at: 4.8, pack: 1, store: 1800, power: 12, eff: 1, info: 'Speichert überschüssigen Strom für Nacht und Flaute' },
   solar:   { name: 'Solarpanel', cost: 1000, grow: 1.1, at: 5.5, pack: 1, gen: 16, info: 'Macht viel Strom, aber nur auf der Tagseite' },
-  filter:  { name: 'Sandfilter', cost: 600, grow: 1.15, at: 3.6, rate: 1.5, pack: 1, kw: .5, from: 1, value: 1.5, info: 'Macht Meerwasser 1,50 € statt 1 € wert' },
+  filter:  { name: 'Sandfilter', cost: 600, grow: 1.15, at: 3.6, rate: 1.5, pack: 1, kw: .5, from: 1, value: 1.8, info: 'Macht Meerwasser 1,80 € statt 1 € wert' },
   tower:   { name: 'Wasserturm', cost: 2000, grow: 1.15, at: 7, rate: 12, pack: 1, hold: 3000, info: 'Sammelt bis zu 3.000 Liter und lässt sie ohne Strom ablaufen' },
   dive:    { name: 'Tauchpumpe', cost: 9000, grow: 1.2, at: 9.5, rate: 2, pack: 1, kw: 4, info: 'Starke Pumpe mit doppelt so langem Schlauch. Braucht viel Strom' },
-  desal:   { name: 'Entsalzer', cost: 3500, grow: 1.15, at: 7.8, rate: 2.5, pack: 1, kw: 2, from: 1.5, value: 2.1, salt: .25, info: 'Macht gefiltertes Wasser 2,10 € wert. Das Salz bringt 0,25 € pro Liter extra' },
+  desal:   { name: 'Entsalzer', cost: 3500, grow: 1.15, at: 7.8, rate: 2.5, pack: 1, kw: 2, from: 1.8, value: 3, salt: .4, info: 'Macht gefiltertes Wasser 3 € wert. Das Salz bringt 0,40 € pro Liter extra' },
   big:    { name: 'Großpumpe', cost: 120000, grow: 1.11, at: 20, rate: 20, pack: 1, kw: 25, info: 'Riesig und teuer. Saugt so viel wie 40 kleine Pumpen und frisst sehr viel Strom' },
   storm:   { name: 'Sturmrad', cost: 6000, grow: 1.12, at: 11, pack: 1, gen: 35, info: 'Riesiges Windrad, so stark wie neun kleine' },
-  fine:    { name: 'Großfilter', cost: 9000, grow: 1.15, at: 14.5, rate: 15, pack: 1, kw: 4, from: 1, value: 1.5, info: 'Reinigt so viel wie zehn Sandfilter und braucht weniger Strom' },
-  fizz:    { name: 'Sprudler', cost: 12000, grow: 1.15, at: 12.5, rate: 4, pack: 1, kw: 2, from: 2.1, value: 2.9, info: 'Macht entsalztes Wasser 2,90 € wert' },
-  lemo:    { name: 'Limo-Mixer', cost: 30000, grow: 1.15, at: 16, rate: 5, pack: 1, kw: 3, from: 2.9, value: 4, info: 'Macht Sprudel 4 € wert' },
-  bottle:  { name: 'Abfüller', cost: 80000, grow: 1.15, at: 25, rate: 6, pack: 1, kw: 4, times: 1.5, info: 'Limo in Flaschen ist 6 € wert' },
+  fine:    { name: 'Großfilter', cost: 9000, grow: 1.11, at: 14.5, rate: 20, pack: 1, kw: 4, from: 1, value: 1.8, info: 'Reinigt so viel wie 13 Sandfilter. Einer reicht für eine Großpumpe' },
+  fizz:    { name: 'Sprudler', cost: 12000, grow: 1.15, at: 12.5, rate: 4, pack: 1, kw: 2, from: 3, value: 4.8, info: 'Macht entsalztes Wasser 4,80 € wert' },
+  lemo:    { name: 'Limo-Mixer', cost: 30000, grow: 1.15, at: 16, rate: 5, pack: 1, kw: 3, from: 4.8, value: 8, info: 'Macht Sprudel 8 € wert' },
+  salin:   { name: 'Großentsalzer', cost: 30000, grow: 1.11, at: 18.5, rate: 20, pack: 1, kw: 9, from: 1.8, value: 3, salt: .4, info: 'So stark wie acht Entsalzer. Einer reicht für eine Großpumpe' },
+  gush:    { name: 'Großsprudler', cost: 60000, grow: 1.11, at: 21, rate: 20, pack: 1, kw: 7, from: 3, value: 4.8, info: 'So stark wie fünf Sprudler. Einer reicht für eine Großpumpe' },
+  brew:    { name: 'Limofabrik', cost: 120000, grow: 1.11, at: 23, rate: 20, pack: 1, kw: 9, from: 4.8, value: 8, info: 'So stark wie vier Limo-Mixer. Eine reicht für eine Großpumpe' },
+  bottle:  { name: 'Abfüller', cost: 150000, grow: 1.11, at: 25, rate: 20, pack: 1, kw: 9, times: 1.5, info: 'Limo in Flaschen ist 12 € wert. Einer reicht für eine Großpumpe' },
   belt:    { name: 'Fließband', cost: 120, grow: 1, at: 25, pack: 1, meter: 1, info: 'Bringt Flaschen vom Abfüller zur Station. Einfach ziehen' },
   electro: { name: 'Elektrolyse', cost: 60000, grow: 1.15, at: 33, pack: 1, store: 40000, power: 80, eff: .7, h2: .25, info: 'Speichert sehr viel Strom als Wasserstoff, 70 % kommen zurück. Ist sie voll, verkauft sie den Rest' },
 };
@@ -67,7 +70,7 @@ export const UP = { // gilt für alle, höchstens zehn Stufen
   pipe:  { name: 'Dickere Rohre', info: 'Jedes Rohrnetz schafft 50 % mehr', base: 800, grow: 2.2, max: 10, at: 4.2, f: 1.5 },
   salt:  { name: 'Feineres Salz', info: 'Salz bringt 25 % mehr', base: 6000, grow: 2.2, max: 10, at: 13, f: 1.25 },
   eff:   { name: 'Sparsame Motoren', info: 'Maschinen brauchen 6 % weniger Strom', base: 15000, grow: 2.2, max: 10, at: 17.5, f: .94 },
-  mach:  { name: 'Schnellere Maschinen', info: 'Filter, Mixer, Abfüller und Bänder schaffen 20 % mehr', base: 2500, grow: 2.4, max: 10, at: 6.2, f: 1.2 },
+  mach:  { name: 'Stärkere Anlagen', info: 'Filter, Entsalzer, Sprudler, Mixer und Abfüller schaffen 30 % mehr', base: 2500, grow: 2.4, max: 10, at: 5, f: 1.3 },
 };
 export const HOSE_UP = 6, mulOf = (k, n) => k === 'price' ? 1 + .2 * n : UP[k].f ** n; // Wirkung bei Stufe n
 // Bis Version 4 gab es viele kleine Stufen. So viele neue Stufen wirken mindestens genauso stark
@@ -77,7 +80,7 @@ export const PUMPS = { pump: 1, dive: 2, big: 2 }; // so viel mal so weit wie de
 export const PIPE_CAP = 8, BELT_CAP = 40, HOSE = 14;
 
 // ---------- Ozean: ein einziger Wasserstand. Je mehr Leute, desto mehr Wasser. Eingestellt mit test/bot.mjs auf rund 10 Stunden
-const LITRES = [[1, 51.2e6], [2, 64.1e6], [4, 78.1e6], [8, 93.5e6], [16, 114e6]], CURVE = .4, OLD_CURVE = .33, EASE = 400;
+const LITRES = [[1, 55e6], [2, 90.2e6], [4, 118.2e6], [8, 145.3e6], [16, 174e6]], CURVE = .4, OLD_CURVE = .33, EASE = 400;
 export const total = crew => { let k = 0; while (k < 3 && crew > LITRES[k + 1][0]) k++; const [a, A] = LITRES[k], [b, B] = LITRES[k + 1]; return Math.round(A * (B / A) ** (Math.log(crew / a) / Math.log(b / a)) / 1000) * 1000; };
 const ALT = { 1: 8.5e6, 2: 10.8e6, 4: 14e6, 8: 19.6e6, 16: 30.4e6 }; // Wassermenge in Version 3, damit alte Welten ihren Wasserstand behalten
 const oldTotal = crew => { const k = [1, 2, 4, 8].findLast(n => n <= crew), a = ALT[k], b = ALT[2 * k] ?? a; return Math.round(a * (b / a) ** Math.log2(crew / k) / 1000) * 1000; };
@@ -105,7 +108,7 @@ const cashNow = w => w.flow.cash * w.mult('price'), G = (text, get, n, min, unit
 export const GOALS = [
   G('Trinkt 30 Liter', w => w.drained, 30, 10, 'L'), G('Verdient 300 €', w => w.earned, 300, 60, '€'), G('Stellt ein Kamel auf', w => w.have('camel'), 1, 200), G('Macht 3 kW Strom', w => w.flow.gen, 3, 300, 'kW'), G('Betreibt 3 Pumpen', w => w.have('pump'), 3, 600),
   G('Pumpt 5 Liter pro Sekunde', w => w.flow.litres, 5, 800, 'L/s'), G('Verkauft sauberes Wasser', w => w.have('filter') + w.have('fine'), 1, 600), G('Verdient 20 € pro Sekunde', cashNow, 20, 1500, '€/s'), G('Pumpt 20 Liter pro Sekunde', w => w.flow.litres, 20, 4000, 'L/s'), G('Verkauft Salz', w => w.flow.salt, .5, 4000, '€/s'),
-  G('Verdient 100 € pro Sekunde', cashNow, 100, 1e4, '€/s'), G('Stellt ein Sturmrad auf', w => w.have('storm'), 1, 1e4), G('Pumpt 50 Liter pro Sekunde', w => w.flow.litres, 50, 2e4, 'L/s'), G('Macht 100 kW Strom', w => w.flow.gen, 100, 2e4, 'kW'), G('Verdient 250 € pro Sekunde', cashNow, 250, 3e4, '€/s'), G('Stellt einen Großfilter auf', w => w.have('fine'), 1, 3e4), G('Pumpt 100 Liter pro Sekunde', w => w.flow.litres, 100, 5e4, 'L/s'), G('Verkauft Limo', w => w.have('lemo'), 1, 5e4), G('Verdient 600 € pro Sekunde', cashNow, 600, 8e4, '€/s'),
+  G('Verdient 100 € pro Sekunde', cashNow, 100, 1e4, '€/s'), G('Stellt ein Sturmrad auf', w => w.have('storm'), 1, 1e4), G('Pumpt 50 Liter pro Sekunde', w => w.flow.litres, 50, 2e4, 'L/s'), G('Macht 100 kW Strom', w => w.flow.gen, 100, 2e4, 'kW'), G('Verdient 250 € pro Sekunde', cashNow, 250, 3e4, '€/s'), G('Stellt einen Großfilter auf', w => w.have('fine'), 1, 3e4), G('Pumpt 100 Liter pro Sekunde', w => w.flow.litres, 100, 5e4, 'L/s'), G('Verkauft Limo', w => w.have('lemo') + w.have('brew'), 1, 5e4), G('Verdient 600 € pro Sekunde', cashNow, 600, 8e4, '€/s'),
   G('Stellt eine Großpumpe auf', w => w.have('big'), 1, 1e5), G('Pumpt 500 Liter pro Sekunde', w => w.flow.litres, 500, 2e5, 'L/s'), G('Verdient 5.000 € pro Sekunde', cashNow, 5000, 5e5, '€/s'), G('Verkauft Flaschen', w => w.have('bottle'), 1, 5e5), G('Pumpt 2.000 Liter pro Sekunde', w => w.flow.litres, 2000, 1e6, 'L/s'), G('Macht die Hälfte leer', w => w.share * 100, 50, 1e6, '%'), G('Macht 1.000 kW Strom', w => w.flow.gen, 1000, 1e6, 'kW'), G('Verdient 20.000 € pro Sekunde', cashNow, 2e4, 2e6, '€/s'), G('Macht 90 % leer', w => w.share * 100, 90, 1e6, '%'),
 ];
 
