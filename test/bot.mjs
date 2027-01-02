@@ -5,7 +5,7 @@ import { BUILD, UP, GEAR, SKILL, STRAWS, PAILS, CAMEL, SCOOP, DUMP, HOSE, holds,
 const CHAIN = ['filter', 'desal', 'fizz', 'lemo', 'bottle'], BUSY = 1.6, WAY = 22; // BUSY: Menschen sind langsamer als der Plan. WAY: Meter von der Station zum Wasser
 const AVG = { wind: .75, solar: .38 }; // so viel vom besten Wetter kommt im Schnitt an
 export function play(crew, log, all = total(crew)) {
-  const g = Array.from({ length: crew }, () => ({ straw: 0, mouth: 0, pail: 0, sk: {} })), n = { camel: 0, pump: 0, dive: 0, wind: 0, solar: 0 }, up = {}; for (const k of CHAIN) n[k] = 0; for (const k in UP) up[k] = 0;
+  const g = Array(crew).fill({ straw: 0, mouth: 0, pail: 0, sk: {} }), n = { camel: 0, pump: 0, dive: 0, wind: 0, solar: 0 }, up = {}; for (const k of CHAIN) n[k] = 0; for (const k in UP) up[k] = 0;
   const coast = sizeOf(crew) * 76 / 60 * Math.PI - 60, mult = k => k === 'price' ? 1 + .05 * up.price : UP[k].f ** up[k], price = (b, c) => b.cost * b.grow ** c, upCost = k => up[k] < UP[k].max ? UP[k].base * UP[k].grow ** up[k] : Infinity;
   const hand = x => { const m = holds(x), p = PAILS[x.pail].v; return (m + p) / (m / (STRAWS[x.straw].v * skill(x, 'suck')) + (p ? SCOOP : 0) + 20 / (7.5 * skill(x, 'speed')) * (p ? 1 + .25 * skill(x, 'carry') : 1) + DUMP + 2); };
   const plant = () => {
@@ -23,7 +23,7 @@ export function play(crew, log, all = total(crew)) {
     if (busy > t) continue;
     if (n.pump && share / 100 * coast - at > HOSE + 2 * up.hose - 4) { at = share / 100 * coast; busy = t + (20 + 5 * (n.pump + n.dive)) * BUSY / crew; continue; } // Küste ist weg, Pumpen umsetzen
     const now = () => (g.reduce((a, x) => a + hand(x), 0) + plant().cash) * mult('price'), base = now(), o = [], opt = (cost, need, go, undo, sec) => { if (share < need) return; go(); const d = now() - base, j = juice(); undo(); cost += j.c; if (d > 1e-6) o.push({ cost, go: () => { go(); for (const q of j.steps) { if (q === 'power') up.power++; else n[q]++; buys++; } }, sec: sec + j.steps.length * 6, s: cost / d + Math.max(0, cost - money) / base }); };
-    for (const x of g) { for (const k in GEAR) { const q = GEAR[k][x[k] + 1]; if (q) opt(q.cost, 0, () => x[k]++, () => x[k]--, 4); } for (const k of ['size', 'suck', 'speed', 'carry']) { const c = x.sk[k] | 0; if (c < SKILL[k].max) opt(SKILL[k].base * SKILL[k].grow ** c, 0, () => { x.sk[k] = c + 1; }, () => { x.sk[k] = c; }, 3); } }
+    for (const x of g.slice(0, 1)) { for (const k in GEAR) { const q = GEAR[k][x[k] + 1]; if (q) opt(q.cost * crew, 0, () => x[k]++, () => x[k]--, 4); } for (const k of ['size', 'suck', 'speed', 'carry']) { const c = x.sk[k] | 0; if (c < SKILL[k].max) opt(SKILL[k].base * SKILL[k].grow ** c * crew, 0, () => { x.sk[k] = c + 1; }, () => { x.sk[k] = c; }, 3); } }
     for (const [k, extra] of [['camel', 0], ['pump', 40], ['dive', 40], ...CHAIN.map(k => [k, 40])]) opt(price(BUILD[k], n[k]) + extra, BUILD[k].at, () => n[k]++, () => n[k]--, 22);
     for (const k of ['price', 'pump', 'mach', 'camel', 'hump']) if (up[k] < UP[k].max) opt(upCost(k), UP[k].at, () => up[k]++, () => up[k]--, 3);
     if (n.pump > 3 && share > UP.hose.at && up.hose < UP.hose.max && money > upCost('hose') * 2) { money -= upCost('hose'); up.hose++; buys++; busy = t + 3; continue; }

@@ -12,7 +12,7 @@ export const PAILS = [
   { name: 'Kein Eimer', v: 0, cost: 0 }, { name: 'Sandeimer', v: 6, cost: 400 }, { name: 'Putzeimer', v: 11, cost: 2500 },
   { name: 'Regentonne auf Rädern', v: 20, cost: 15000 }, { name: 'Badewanne auf Rädern', v: 38, cost: 90000 }, { name: 'Tankanhänger', v: 75, cost: 500000 }];
 export const GEAR = { straw: STRAWS, mouth: MOUTHS, pail: PAILS };
-export const SKILL = { // jeder für sich, in kleinen Schritten
+export const SKILL = { // gilt für alle, in kleinen Schritten
   size: { name: 'Mundgröße', info: '5 % mehr Platz im Mund', base: 10, grow: 1.18, max: 60 },
   suck: { name: 'Saugkraft', info: '5 % schneller trinken', base: 10, grow: 1.18, max: 60 },
   speed: { name: 'Tempo', info: '5 % schneller laufen und schwimmen', base: 20, grow: 1.3, max: 20 },
@@ -93,12 +93,14 @@ export function wiring(g, map) {
 export class World {
   constructor(save, now = Date.now(), crew = 1) {
     this.crew = save?.crew || Math.max(1, Math.min(MAX_CREW, Math.round(crew) || 1)); this.g = globe(this.crew); this.all = save?.all || total(this.crew);
-    Object.assign(this, { money: 0, earned: 0, time: 0, drained: 0, done: false, last: now, away: null, up: Object.fromEntries(Object.keys(UP).map(k => [k, 0])), gear: {} });
+    Object.assign(this, { money: 0, earned: 0, time: 0, drained: 0, done: false, last: now, away: null, up: Object.fromEntries(Object.keys(UP).map(k => [k, 0])), gear: {}, team: { straw: 0, mouth: 0, pail: 0, sk: {} } });
     this.b = new Map(); this.players = new Map(); this.dirty = true; this.version = 0; this.events = []; this.flow = { litres: 0, cash: 0, gen: 0, draw: 0, need: 0, salt: 0 }; this.grids = []; this.wired = false; this.until = Infinity; this.step = 6;
     if (save) {
       for (const k of ['money', 'earned', 'time', 'drained', 'done', 'last']) this[k] = save[k];
       if (save.v === 3) { const s = drainedShare(save.drained, oldTotal(this.crew)), e = EASE ** CURVE; this.drained = (s * ((this.all + EASE) ** CURVE - e) + e) ** (1 / CURVE) - EASE; } // gleicher Wasserstand im größeren Ozean
-      Object.assign(this.up, save.up); for (const k in save.gear) this.gear[k] = { ...save.gear[k], sk: { ...save.gear[k].sk }, inv: { ...save.gear[k].inv } };
+      Object.assign(this.up, save.up); for (const k in save.gear) { // früher hatte jeder eigene Upgrades: das beste von allen zählt jetzt für alle
+        const o = save.gear[k], T = this.team, g = this.me(k); g.m = o.m || 0; g.p = o.p || 0; g.inv = { ...o.inv }; for (const q of ['straw', 'mouth', 'pail']) T[q] = Math.max(T[q], o[q] | 0); for (const q in o.sk) T.sk[q] = Math.max(T.sk[q] | 0, o.sk[q] | 0);
+      }
       for (const [i, t, d, x] of save.b) if (BUILD[t]) this.b.set(i, { t, d, ...x });
       if (save.v === 3) for (const b of this.b.values()) if (BUILD[b.t].kw) b.free = 1; // Maschinen aus Version 3 laufen ohne Strom weiter
     }
@@ -106,7 +108,8 @@ export class World {
   }
   get left() { return this.all - this.drained; }
   mult(k) { return k === 'price' ? 1 + .05 * this.up.price : UP[k].f ** this.up[k]; }
-  me(pid) { return this.gear[pid] ??= { straw: 0, mouth: 0, pail: 0, m: 0, p: 0, sk: {}, inv: {} }; }
+  // Werkzeug und Skills gehören allen: jeder Spieler zeigt auf dasselbe team. Eigen sind nur Mund- und Eimerinhalt und die Bauteile
+  me(pid) { const T = this.team; return this.gear[pid] ??= Object.defineProperties({ m: 0, p: 0, inv: {} }, Object.fromEntries(['straw', 'mouth', 'pail', 'sk'].map(k => [k, { enumerable: true, get: () => T[k], set: v => { T[k] = v; } }]))); }
   count(t) { let n = 0; for (const b of this.b.values()) if (b.t === t) n++; for (const k in this.gear) n += this.gear[k].inv[t] | 0; return n; }
   cost(t, n = this.count(t)) { return Math.round(BUILD[t].cost * BUILD[t].grow ** (BUILD[t].grow > 1 ? n : 0)); }
   get reach() { return HOSE + 2 * this.up.hose; }
@@ -282,6 +285,9 @@ export class World {
   // ---------- Aktionen. Eingaben gelten als nicht vertrauenswürdig.
   act(pid, m, who = '') {
     if (!m || typeof m !== 'object') return 'Ungültig';
+    if (m.n > 1 && ['skill', 'up', 'part'].includes(m.a)) { // mehrere auf einmal, so viele das Geld hergibt
+      let e = '', k = 0; const from = this.events.length; for (; k < Math.min(100, m.n); k++) { e = this.act(pid, { ...m, n: 1 }, who); if (e) break; } if (this.events.length > from + 1) this.events.length = from + 1; return k ? '' : e;
+    }
     const p = this.players.get(pid), g = this.me(pid), { R, CELLS, cellAt } = this.g, cell = v => Number.isInteger(v) && v >= 0 && v < CELLS;
     const pay = (c, n) => { if (c === Infinity) return 'Mehr geht nicht'; if (this.money < c) return 'Zu teuer'; this.money -= c; if (n) this.events.push({ k: 'buy', who, n }); return ''; };
     if (m.a === 'pos') {
@@ -290,10 +296,10 @@ export class World {
     }
     if (m.a === 'gear') {
       if (!Object.hasOwn(GEAR, m.id)) return 'Ungültig'; const t = GEAR[m.id][g[m.id] + 1]; if (!t) return 'Mehr geht nicht';
-      const e = pay(t.cost, t.name); if (!e) g[m.id]++; return e;
+      const e = pay(t.cost * this.crew, t.name); if (!e) g[m.id]++; return e;
     }
     if (m.a === 'skill') {
-      if (!Object.hasOwn(SKILL, m.id)) return 'Ungültig'; const e = pay(stepCost(SKILL[m.id], g.sk[m.id] | 0)); if (!e) g.sk[m.id] = (g.sk[m.id] | 0) + 1; return e;
+      if (!Object.hasOwn(SKILL, m.id)) return 'Ungültig'; const e = pay(stepCost(SKILL[m.id], g.sk[m.id] | 0) * this.crew); if (!e) g.sk[m.id] = (g.sk[m.id] | 0) + 1; return e;
     }
     if (m.a === 'up') {
       if (!Object.hasOwn(UP, m.id) || !this.open(UP[m.id].at)) return 'Noch nicht freigeschaltet';
