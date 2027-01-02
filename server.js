@@ -1,11 +1,14 @@
 // Mehrspieler-Server: liefert das Spiel aus und führt pro Link eine eigene Welt.
-import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import zlib from 'node:zlib';
+import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import zlib from 'node:zlib'; import crypto from 'node:crypto';
 import { WebSocketServer } from 'ws';
 import { World, holds } from './public/sim.js'; import { MAX_CREW } from './public/globe.js';
 const ROOT = path.join(import.meta.dirname, 'public'), DATA = process.env.DATA_DIR || process.env.RAILWAY_VOLUME_MOUNT_PATH || path.join(import.meta.dirname, 'data');
 const PORT = process.env.PORT ?? 3000, MAX_PLAYERS = 16, MAX_WORLDS = +(process.env.MAX_WORLDS || 200);
 fs.mkdirSync(DATA, { recursive: true });
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.mp3': 'audio/mpeg' };
+
+// Kennung dieser Version. Offene Tabs merken daran, dass es ein Update gab, und laden sich neu
+const BUILD_ID = (() => { const h = crypto.createHash('sha1'); for (const f of fs.readdirSync(ROOT).sort()) if (TYPES[path.extname(f)]) h.update(fs.readFileSync(path.join(ROOT, f))); return h.digest('hex').slice(0, 10); })();
 
 const packed = new Map(); // gepackte Dateien, einmal je Serverstart
 const server = http.createServer((q, r) => {
@@ -21,7 +24,7 @@ const server = http.createServer((q, r) => {
   if (packed.has(f)) { out(packed.get(f)); return; }
   fs.readFile(f, (e, d) => {
     if (e) { r.writeHead(404).end('Nicht gefunden'); return; }
-    if (p === '/' || p === '/index.html') d = d.toString().replace('<!--ONLINE-->', '<script>window.ONLINE=true</script>');
+    if (p === '/' || p === '/index.html') d = d.toString().replace('<!--ONLINE-->', '<script>window.ONLINE=true;window.BUILD_ID="' + BUILD_ID + '"</script>');
     d = zlib.gzipSync(d); packed.set(f, d); out(d);
   });
 });
@@ -61,7 +64,7 @@ wss.on('connection', ws => {
       if (!room.c.size) { room.last = Date.now(); }
       room.w.players.set(me.pid, {}); room.c.set(ws, me);
       if (room.w.dirty) room.w.solve();
-      send(ws, { k: 'hi', id: me.id, g: room.w.me(me.pid), s: room.w.state(), l: room.w.layout() });
+      send(ws, { k: 'hi', build: BUILD_ID, id: me.id, g: room.w.me(me.pid), s: room.w.state(), l: room.w.layout() });
       toAll(room, { k: 'e', e: [{ k: 'join', who: me.name }] });
       return;
     }

@@ -72,3 +72,5 @@ button:hover{background:#ff7065}button:active{transform:translateY(3px);box-shad
 @media(orientation:landscape){.touch #bar{max-width:calc(100vw - 400px)}}
 @media(orientation:portrait){.touch #goal{left:14px;top:204px}#pads #tshop,#pads #tglobe{top:78px}.touch #guide{top:128px}.touch #toast{top:158px}.touch #crew{top:180px}.touch #stick{top:calc(100% - 190px - env(safe-area-inset-bottom))}#pads #tact{bottom:128px}#pads #tjump,#pads #tdive{bottom:128px}#pads #tturn,#pads #tset{bottom:236px}}
 @media(max-height:520px){#start h1{font-size:52px;margin-bottom:8px}#start>div{max-width:620px}#start{padding-block:12px;align-items:start}#lead{display:none}}
+#shelf .buy.new .pic::before{content:'Neu';position:absolute;z-index:1;left:6px;top:6px;padding:2px 9px;border-radius:8px;background:#ef5a4c;color:#fff;font-size:13px;line-height:1.3;transform:rotate(-7deg);box-shadow:0 2px 0 #0004}
+#shelf .buy .pic{position:relative}

@@ -7,7 +7,7 @@ const PI = Math.PI, { sin, cos } = Math;
 const brass = shiny(mat('#e0aa3e'), 1, .26), gold = shiny(mat('#ffbe3a'), 1, .18), chrome = shiny(mat('#cfdde2'), 1, .14), navy = mat('#34566b'), navyL = mat('#4b7288'), rubber = mat('#35434d'), glow = mat('#9ff4ff');
 
 // Welche Verbesserung gehört zu welcher Maschine
-const BY = { pump: 'pump', dive: 'pump', big: 'pump', storm: 'power', fine: 'mach', wind: 'power', solar: 'power', battery: 'power', electro: 'power', filter: 'mach', desal: 'mach', fizz: 'mach', lemo: 'mach', salin: 'mach', gush: 'mach', brew: 'mach', bottle: 'mach', belt: 'mach', station: 'price', camel: 'camel' };
+const BY = { pump: 'pump', dive: 'pump', big: 'pump', storm: 'power', geo: 'power', giga: 'pump', fine: 'mach', juice: 'mach', ice: 'mach', works: 'mach', wind: 'power', solar: 'power', battery: 'power', electro: 'power', filter: 'mach', desal: 'mach', fizz: 'mach', lemo: 'mach', salin: 'mach', gush: 'mach', brew: 'mach', bottle: 'mach', belt: 'mach', station: 'price', camel: 'camel' };
 export const step = (up, k) => Math.max(0, Math.min(10, up?.[k] | 0));
 export const levelOf = (t, up) => t === 'camel' ? step(up, 'camel') + step(up, 'hump') * 11 : BY[t] ? step(up, BY[t]) : 0;
 
@@ -56,7 +56,9 @@ function badge(n, top) {
 // Große Anlagen: vorläufig das kleine Modell, größer und mit allen Anbauten
 const grow = (f, k) => (...a) => { const g = f(...a); for (const o of g.children) if (Math.abs(o.position.y - .45) > .01 || Math.abs(o.position.z) < .85) { o.scale.multiplyScalar(k); o.position.multiplyScalar(k); } return g; }; // Stutzen bleiben auf Rohrhöhe
 const WIDE = 1.3;
-for (const [t, s] of [['salin', 'desal'], ['gush', 'fizz'], ['brew', 'lemo']]) { ADD[t] = ADD[s]; MOVE[t] = Object.fromEntries(Object.entries(MOVE[s] || {}).map(([k, f]) => [k, (o, ...a) => { f(o, ...a); if (k === 'steam') o.scale.multiplyScalar(WIDE); if (k !== 'stir') o.position.y *= WIDE; }])); MAKE[t] = grow(MAKE[s], WIDE); }
+const UPS = ['steam', 'foam', 'rodL', 'rodR', 'b1', 'b2', 'puff'], KIN = { salin: ['desal'], gush: ['fizz'], brew: ['lemo'], juice: ['lemo', 1.45], ice: ['desal', 1.5], works: ['fine'], geo: ['electro', 1.4], giga: ['big'] };
+MAKE.main = () => grow(MAKE.pipe, 1.3)();
+for (const t in KIN) { const [s, k = WIDE] = KIN[t], f = { big, fine }[s] || MAKE[s]; ADD[t] = ADD[s]; MAKE[t] = () => { const g = grow(f, k)(); MOVE[t] ??= Object.fromEntries(Object.entries(MOVE[s] || {}).map(([n, go]) => [n, (o, ...a) => { go(o, ...a); if (UPS.includes(n)) o.position.y *= k; if (n === 'steam' || n === 'puff') o.scale.multiplyScalar(k); }])); return g; }; }
 for (const t in BY) { const f = { big, storm, fine }[t] || MAKE[t]; MAKE[t] = (lv = 0) => {
   const g = f(), c = t === 'camel', n = c ? lv % 11 : lv, hump = c ? lv / 11 | 0 : 0, u = g.userData || {}; if (!lv) return g;
   refine(g, c ? hump : n); (ADD[t] || []).forEach((add, i) => { if (n >= i * 2 + 2) add(g, u); }); if (hump) load(g, hump); if (n >= 4) for (const o of g.children) if (o.name === 'pfeil') o.position.y += .7; if (!c && t !== 'belt') g.add(at(badge(n, 1.55), .86, 0, .86)); return g; }; }

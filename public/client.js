@@ -1,10 +1,11 @@
 import * as T from 'three';
 import { globe as makeGlobe, sizeOf, dirAt, LAND, DEPTH, MAX_CREW } from './globe.js';
 import { makeWires, walkCamel, powered } from './anlage.js';
-import { GOALS, mulOf, PUMPS, HOSE, HOSE_UP, breath, port, SPLITS, GRID_R, CAMEL, SOURCE, STRAWS, MOUTHS, PAILS, GEAR, SKILL, BUILD, UP, ZONES, World, skill, holds, stepCost, total } from './sim.js';
+import { priceOf, GOALS, mulOf, PUMPS, HOSE, HOSE_UP, breath, port, SPLITS, GRID_R, CAMEL, SOURCE, STRAWS, MOUTHS, PAILS, GEAR, SKILL, BUILD, UP, ZONES, World, skill, holds, stepCost, total } from './sim.js';
 import { startSound, setMute, play, loop, soundState } from './sound.js';
 const $ = id => document.getElementById(id), ONLINE = !!window.ONLINE;
 const mem = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
+const once = { get(k) { try { return sessionStorage.getItem(k); } catch { return null; } }, set(k, v) { try { sessionStorage.setItem(k, v); } catch {} } };
 const fmt = (v, d = 0) => {
   if (v < 1000) return v.toLocaleString('de-DE', { maximumFractionDigits: v < 100 ? Math.max(d, v % 1 ? 1 : 0) : 0 });
   const u = ['', ' Tsd.', ' Mio.', ' Mrd.', ' Bio.', ' Brd.', ' Trio.']; let k = 0; while (v >= 999.5 && k < 6) { v /= 1000; k++; }
@@ -142,7 +143,7 @@ function buildPlanet(crew, size) {
 }
 
 // ---------- Gebäude
-const waterColor = v => v <= 0 ? '#e8eef0' : v < 1.1 ? '#1d5c94' : v < 1.35 ? '#2fa8ea' : v < 1.65 ? '#9fe6ff' : v < 2 ? '#d8f6ff' : v < 2.6 ? '#ff9a3c' : '#ffd84d'; // trüb, gefiltert, entsalzt, Sprudel, Limo, Flasche
+const waterColor = v => v <= 0 ? '#e8eef0' : v < 1.1 ? '#1d5c94' : v < 2.4 ? '#2fa8ea' : v < 3.9 ? '#9fe6ff' : v < 6.4 ? '#d8f6ff' : v < 10.5 ? '#ff9a3c' : v < 16 ? '#ff5f7a' : '#ffd84d'; // trüb, gefiltert, entsalzt, Sprudel, Limo, Flasche
 const { MAKE, MOVE, arrow, strawModel, pailModel } = Mo;
 
 onPics(() => { if (playing && S) hud(); }); // Bilder kommen nach und nach, siehe bilder.js
@@ -202,12 +203,12 @@ function drawLayout(l) {
   for (const b of layout.values()) {
     const i = b.i, z = SIZE[i];
     if (b.t === 'pipe') {
-      const c = waterColor(b.q > .001 ? b.v : 0), on = [0, 1, 2, 3].filter(s => joins(i, s)), two = on.length === 2, flat = two && on[1] - on[0] === 2, turn = two && !flat, see = flat && (i % GRID + (i / GRID | 0)) % 3 === 0, ax = flat ? on[0] : 0, w = '#ffffff'; let from = 0;
-      if (see) { from = Au.GLASS; const m = basis(i, ax), A = spot(i, HG[i] + .45), z = side(i, ax).multiplyScalar(from); setM(cages, m, 0, .45, 0, 0, 1, 1, 1, w); tube(glass, A.clone().sub(z), A.add(z), c, 1, 0); }
-      else if (turn) { from = Au.BEND; const [s, n] = on, m = basis(i, s), ok = side(i, n).dot(bx) > 0; setM(bends, ok ? m : basis(i, n), 0, .45, 0, 0, 1, 1, 1, w); }
-      else if (!flat) setM(hubs, basis(i, 0), 0, .45, 0, 0, 1, 1, 1, w);
+      const c = waterColor(b.q > .001 ? b.v : 0), on = [0, 1, 2, 3].filter(s => joins(i, s)), two = on.length === 2, flat = two && on[1] - on[0] === 2, turn = two && !flat, see = flat && (i % GRID + (i / GRID | 0)) % 3 === 0, ax = flat ? on[0] : 0, big = b.f === 2, w = big ? '#ffc98a' : '#ffffff', R = big ? 1.55 : 1; let from = 0;
+      if (see) { from = Au.GLASS; const m = basis(i, ax), A = spot(i, HG[i] + .45), z = side(i, ax).multiplyScalar(from); setM(cages, m, 0, .45, 0, 0, R, R, 1, w); tube(glass, A.clone().sub(z), A.add(z), c, R, 0); }
+      else if (turn) { from = Au.BEND; const [s, n] = on, m = basis(i, s), ok = side(i, n).dot(bx) > 0; setM(bends, ok ? m : basis(i, n), 0, .45, 0, 0, 1, R, 1, w); }
+      else if (!flat) setM(hubs, basis(i, 0), 0, .45, 0, 0, R, R, R, w);
       if (flat && !see || turn) setM(feet, basis(i, flat ? on[0] : on[0]), 0, 0, turn ? -.62 : 0, 0, 1, 1, 1, w); else for (const s of on) setM(feet, basis(i, s), 0, 0, -.6, 0, 1, 1, 1, w);
-      for (const s of on) { const j = NB[i * 4 + s], h = HG[j], mid = up(i).add(up(j)).normalize(), a = spot(i, HG[i] + .45), e = mid.multiplyScalar(RAD + .45 + (isOffice(j) ? HG[i] : layout.get(j)?.t === 'pipe' ? (HG[i] + h) / 2 : h)); if (from) a.addScaledVector(e.clone().sub(a).normalize(), from); tube(arms, a, e, w, 1, 0); const t = layout.get(j)?.t; if (t && t !== 'pipe' && t !== 'valve') tube(stubs, e, e.clone().lerp(spot(j, h + .45), t === 'tower' ? .9 : .55), w, 1, 0); }
+      for (const s of on) { const j = NB[i * 4 + s], h = HG[j], mid = up(i).add(up(j)).normalize(), a = spot(i, HG[i] + .45), e = mid.multiplyScalar(RAD + .45 + (isOffice(j) ? HG[i] : layout.get(j)?.t === 'pipe' ? (HG[i] + h) / 2 : h)); if (from) a.addScaledVector(e.clone().sub(a).normalize(), from); tube(arms, a, e, w, R, 0); const t = layout.get(j)?.t; if (t && t !== 'pipe' && t !== 'valve') tube(stubs, e, e.clone().lerp(spot(j, h + .45), t === 'tower' ? .9 : .55), w, R, 0); }
     } else if (b.t === 'belt') {
       const m = basis(i, b.d); setM(belts, m, 0, 0, 0, 0, z, 1, z, b.s === 'end' ? '#e08a80' : '#ffffff'); setM(chev, m, 0, .61, 0, 0, 1, 1, 1, '#ffc933');
       if (b.q > .001) { const j = NB[i * 4 + b.d]; beltRun.push({ a: spot(i, HG[i] + .6), b: spot(j, (isOffice(j) ? HG[i] : HG[j]) + .6), m, c: waterColor(b.v) }); }
@@ -223,10 +224,10 @@ function drawLayout(l) {
 let hoseAt = 0;
 function drawHoses(now) {
   if (now - hoseAt < 400) return; hoseAt = now; hoses.count = 0; const hl = Au.step(S?.up, 'hose');
-  for (const m of machines.values()) if ((m.t === 'pump' || m.t === 'dive' || m.t === 'big') && m.b.to >= 0 && m.b.s !== 'dry') { const a = up(m.i), b = up(m.b.to), n = 12; let p = spot(m.i, HG[m.i] + .5); for (let k = 1; k <= n; k++) { const v = a.clone().lerp(b, k / n).normalize(), q = v.multiplyScalar(RAD + (k === n ? LEVEL - .2 : Math.max(ground(v.x, v.y, v.z), LEVEL) + .12)); tube(hoses, p, q, Au.hoseC(hl, k), Au.hoseR(hl) * (m.t === 'big' ? 2 : 1)); p = q; } }
+  for (const m of machines.values()) if (PUMPS[m.t] && m.b.to >= 0 && m.b.s !== 'dry') { const a = up(m.i), b = up(m.b.to), n = 12; let p = spot(m.i, HG[m.i] + .5); for (let k = 1; k <= n; k++) { const v = a.clone().lerp(b, k / n).normalize(), q = v.multiplyScalar(RAD + (k === n ? LEVEL - .2 : Math.max(ground(v.x, v.y, v.z), LEVEL) + .12)); tube(hoses, p, q, Au.hoseC(hl, k), Au.hoseR(hl) * (m.t === 'giga' ? 3 : m.t === 'big' ? 2 : 1)); p = q; } }
   flushI(hoses);
 }
-const STATE = { ok: 'Läuft', full: 'Voll ausgelastet', slow: 'Läuft gebremst, dahinter ist zu wenig Platz', dry: 'Trocken. Setz sie näher ans Wasser oder kauf längere Schläuche', nopipe: 'Kein Abfluss. Leg ein Rohr zur Ausleerstation', blocked: 'Staut sich. Prüf das Rohr am Ausgang', nosrc: 'Leer. Hier fließt kein Wasser hinein', srcoff: 'Leer. Die Pumpen oder Maschinen davor laufen gerade nicht', open: 'Staut sich. Das Rohr führt zu keiner Maschine und nicht zur Ausleerstation', nextpower: 'Staut sich. Eine Maschine dahinter hat keinen Strom', nextbelt: 'Staut sich. Dem Abfüller dahinter fehlt das Band zur Ausleerstation', nextout: 'Staut sich. Die Maschine dahinter wird ihr Wasser nicht los. Prüf das Rohr an ihrem Ausgang', pipecap: 'Rohrnetz ist voll. Bau ein zweites Netz oder dickere Rohre', nobelt: 'Kein Band bis zur Ausleerstation', noinput: 'Es kommt kein Wasser an', dirty: 'Hier fehlt die Stufe davor', loop: 'Ein- und Ausgang hängen am selben Rohr, so mischt sich das Wasser wieder. Trenne die Rohre', nopower: 'Kein Strom. Stell einen Strommast in die Nähe und verbinde ihn mit einer Stromquelle', weak: 'Zu wenig Strom, läuft langsamer', nostation: 'Keine Ausleerstation in der Nähe', fill: 'Füllt sich', flow: 'Läuft leer', load: 'Lädt', give: 'Gibt Strom ab', night: 'Hier ist gerade Nacht', alone: 'Noch nichts angeschlossen', end: 'Endet im Nichts. Muss bis zur Ausleerstation führen' };
+const STATE = { ok: 'Läuft', full: 'Voll ausgelastet', slow: 'Läuft gebremst, dahinter ist zu wenig Platz', dry: 'Trocken. Setz sie näher ans Wasser oder kauf längere Schläuche', nopipe: 'Kein Abfluss. Leg ein Rohr zur Ausleerstation', blocked: 'Staut sich. Prüf das Rohr am Ausgang', nosrc: 'Leer. Hier fließt kein Wasser hinein', srcoff: 'Leer. Die Pumpen oder Maschinen davor laufen gerade nicht', open: 'Staut sich. Das Rohr führt zu keiner Maschine und nicht zur Ausleerstation', nextpower: 'Staut sich. Eine Maschine dahinter hat keinen Strom', nextbelt: 'Staut sich. Dem Abfüller dahinter fehlt das Band zur Ausleerstation', nextout: 'Staut sich. Die Maschine dahinter wird ihr Wasser nicht los. Prüf das Rohr an ihrem Ausgang', pipecap: 'Rohrnetz ist voll. Zieh eine Hauptleitung darüber, kauf dickere Rohre oder bau ein zweites Netz', nobelt: 'Kein Band bis zur Ausleerstation', noinput: 'Es kommt kein Wasser an', dirty: 'Hier fehlt die Stufe davor', loop: 'Ein- und Ausgang hängen am selben Rohr, so mischt sich das Wasser wieder. Trenne die Rohre', nopower: 'Kein Strom. Stell einen Strommast in die Nähe und verbinde ihn mit einer Stromquelle', weak: 'Zu wenig Strom, läuft langsamer', nostation: 'Keine Ausleerstation in der Nähe', fill: 'Füllt sich', flow: 'Läuft leer', load: 'Lädt', give: 'Gibt Strom ab', night: 'Hier ist gerade Nacht', alone: 'Noch nichts angeschlossen', end: 'Endet im Nichts. Muss bis zur Ausleerstation führen' };
 
 // ---------- Mitspieler
 const avatars = new Map();
@@ -257,6 +258,7 @@ const gear = g => {
   G = g;
 };
 const handle = m => {
+  if (m.k === 'hi' && m.build && window.BUILD_ID && m.build !== window.BUILD_ID && once.get('ozean-neu') !== m.build) { once.set('ozean-neu', m.build); once.set('ozean-weiter', '1'); closed = true; location.reload(); return; } // Update auf dem Server: neue Version holen
   if (m.k === 'hi') { me = m.id; S = m.s; G = m.g; if (buildPlanet(S.crew, S.size) || first) { LEVEL = S.level; home(); } first = false; drawLayout(m.l); hud(); }
   else if (m.k === 's') { S = m.s; if (m.p) syncPeers(m.p); }
   else if (m.k === 'g') gear(m.g);
@@ -301,7 +303,7 @@ function ambience() { // Meer und Pumpen: je näher, desto lauter
 
 
 // ---------- Oberfläche
-const SLOTS = ['straw', 'pail', ...Object.keys(BUILD), 'hammer'], NAMES = { straw: 'Strohhalm', pail: 'Eimer', hammer: 'Abbauen' }, NO_TURN = ['pipe', 'pump', 'dive', 'big', 'station', 'camel', 'wind', 'storm', 'pole', 'battery', 'electro']; let slot = 0, rot = 0; const cells = [];
+const SLOTS = ['straw', 'pail', ...Object.keys(BUILD), 'hammer'], NAMES = { straw: 'Strohhalm', pail: 'Eimer', hammer: 'Abbauen' }, NO_TURN = ['pipe', 'main', 'pump', 'dive', 'big', 'giga', 'geo', 'station', 'camel', 'wind', 'storm', 'pole', 'battery', 'electro']; let slot = 0, rot = 0; const cells = [];
 const bar = () => SLOTS.map((k, i) => i).filter(i => i === 0 || i === slot || has(SLOTS[i])); // nur was man dabei hat, Tasten 1 bis 0 der Reihe nach
 SLOTS.forEach((k, i) => { const d = el('div', 'slot'), im = el('img'); im.alt = ''; d.append(el('i'), im, el('b'), el('span'), el('u')); d.onclick = () => pickSlot(i); $('bar').append(d); cells.push(d); });
 const partCost = k => Math.round(BUILD[k].cost * BUILD[k].grow ** (BUILD[k].grow > 1 ? S.n[k] : 0));
@@ -322,30 +324,34 @@ function hud() {
 }
 const turnable = () => { const t = SLOTS[slot], b = aim.cell >= 0 && layout.get(aim.cell); return b ? !NO_TURN.includes(b.t) : !!BUILD[t] && has(t) && !NO_TURN.includes(t); };
 // ---------- Laden: Reiter, Kacheln mit Bild, Stufen-Punkten und Preis. Was ein Teil kann, steht unten auf dem Schild
+const FRESH = ['main', 'salin', 'gush', 'brew', 'geo', 'juice', 'giga', 'works', 'ice', 'brand', 'turbo', 'label']; let viewed = null; // was im Laden schon angesehen wurde, der Rest trägt ein „Neu“
+const look1 = k => { if (viewed && !viewed.has(k)) { viewed.add(k); mem.set('ozean-gesehen', [...viewed].join()); } };
 const TABS = [['hand', 'Trinken', 'straw2'], ['plant', 'Anlage', 'up.mach'], ['parts', 'Bauteile', 'pump'], ['more', 'Mehr', 'hammer']];
 let tab = 'hand', many = 1, picked = {}; const rows = {}, tabs = {}, sums = {};
 for (const [k, n, p] of TABS) { const b = el('button'), im = el('img'), c = el('i'); im.alt = ''; b.append(im, el('span', '', n), c); b.onclick = () => { tab = k; $('shelf').scrollTop = 0; shop(); }; $('tabs').append(b); tabs[k] = { b, c, im, p }; }
 for (const n of [1, 10, 100]) { const b = el('button', '', n === 100 ? 'Max' : n + '×'); b.onclick = () => { many = n; shop(); }; b.dataset.n = n; $('many').append(b); }
 const ROW = k => {
   if (rows[k]) return rows[k]; const d = el('div', 'buy'), p = el('div', 'pic'), im = el('img'), lv = el('em'), n = el('b'), o = el('div', 'dots'), i = el('p'), w = el('strong'), b = el('button'), c = el('span'), h = el('small'); im.alt = ''; p.append(im, lv); b.append(c, h); d.append(p, n, o, i, w, b);
-  const show = () => { if (picked[tab] !== k) { picked[tab] = k; shop(); } }; d.onclick = show; d.onpointerenter = e => { if (e.pointerType === 'mouse') show(); }; b.onclick = e => { e.stopPropagation(); rows[k].act(); show(); }; $('shelf').append(d); return rows[k] = { n, i, w, b, c, h, d, o, im, lv, max: 0 };
+  const show = () => { look1(k); if (picked[tab] !== k) { picked[tab] = k; shop(); } }; d.onclick = show; d.onpointerenter = e => { if (e.pointerType === 'mouse') show(); }; b.onclick = e => { e.stopPropagation(); rows[k].act(); show(); }; $('shelf').append(d); return rows[k] = { n, i, w, b, c, h, d, o, im, lv, max: 0 };
 };
 // price(j): Preis des j-ten weiteren Kaufs. Zeigt, was der eingestellte Mehrfachkauf kostet. step = [Stufe, höchste Stufe], pic und lv = Bild und seine Stufe
+const t2 = (b, k) => b.rate * (PUMPS[k] ? mulOf('pump', S.up.pump) * mulOf('turbo', S.up.turbo) : b.kw ? mulOf('mach', S.up.mach) : mulOf('pipe', S.up.pipe)); // was es mit allen Upgrades schafft
 function offer(k, where, o) {
   const r = ROW(k); let cost = o.price(0), n = 1; const end = cost === Infinity; if (!end && !o.one && !o.lock) for (; n < many; n++) { const c = o.price(n); if (c === Infinity || many === 100 && cost + c > S.money) break; cost += c; }
   const ok = !o.lock && !end && S.money >= cost; if (ok && !o.hide && !o.free) sums[where]++; r.d.hidden = !!o.hide || where !== tab; r.act = () => o.buy(o.one ? 1 : n); if (r.d.hidden) return r;
   const src = pic(o.pic, o.lv || 0) || r.im.dataset.s || ''; if (r.im.dataset.s !== src) { r.im.dataset.s = src; if (src) r.im.src = src; } r.im.hidden = !src; text(r.lv, o.own || ''); text(r.n, o.name); text(r.i, o.info); text(r.w, o.lock ? `Kommt, wenn der Ozean zu ${fmt(o.at, 1)} % leer ist` : end ? 'Höchste Stufe erreicht' : o.gain ? o.gain(n) : '');
   const [at, max] = o.step || [0, 0]; if (r.max !== max) { r.max = max; r.o.replaceChildren(...Array.from({ length: max }, () => el('i'))); } for (let i = 0; i < max; i++) r.o.children[i].className = i < at ? 'on' : i < at + n && ok ? 'next' : ''; if (max) r.o.setAttribute('aria-label', `Stufe ${at} von ${max}`);
-  text(r.c, o.lock ? `ab ${fmt(o.at, 1)} % leer` : end ? 'Fertig' : euro(cost)); text(r.h, !o.lock && !end && n > 1 ? `${n}×` : ''); if (r.b.disabled === ok) r.b.disabled = !ok; r.b.style.setProperty('--p', o.lock || end ? 0 : Math.min(1, S.money / cost) * 100 + '%'); r.d.classList.toggle('locked', !!o.lock); r.d.classList.toggle('full', end); r.d.style.order = end ? 2 : o.lock ? 1 : 0; return r;
+  text(r.c, o.lock ? `ab ${fmt(o.at, 1)} % leer` : end ? 'Fertig' : euro(cost)); text(r.h, !o.lock && !end && n > 1 ? `${n}×` : ''); if (r.b.disabled === ok) r.b.disabled = !ok; r.b.style.setProperty('--p', o.lock || end ? 0 : Math.min(1, S.money / cost) * 100 + '%'); const neu = !o.lock && o.at > 0 && !viewed.has(k); r.d.classList.toggle('new', neu); r.d.classList.toggle('locked', !!o.lock); r.d.classList.toggle('full', end); r.d.style.order = end ? 2 : o.lock ? 1 : neu ? -1 : 0; return r;
 }
 function shop() {
+  if (!viewed) { const t = mem.get('ozean-gesehen'); viewed = new Set(t ? t.split(',') : S.share < .02 ? [] : [...Object.keys(BUILD).filter(k => open(BUILD[k].at)), ...Object.keys(UP).filter(k => open(UP[k].at)).map(k => 'up' + k)].filter(k => !FRESH.includes(k.replace(/^up/, '')))); }
   text($('shopmoney'), euro(S.money)); text($('shopcash'), `${fmt(S.cash, 1)} € pro Sekunde`); for (const k in tabs) sums[k] = 0; const pct = v => Math.round(v * 100) + ' %', C = S.crew;
   const lock = [...Object.values(BUILD), ...Object.values(UP)].filter(b => !open(b.at)).sort((a, b) => a.at - b.at), soon = { up: lock.filter(u => Object.values(UP).includes(u)).slice(0, 2), part: lock.filter(u => Object.values(BUILD).includes(u)).slice(0, 2) };
   for (const [k, info, say] of [['straw', 'Trinkt schneller', t => `${fmt(t.v, 1)} L/s`], ['mouth', 'Mehr Platz im Mund', t => `${fmt(t.v, 1)} L`], ['pail', 'Trägt Wasser zusätzlich zum Mund', t => `${fmt(t.v)} L`]]) { const t = GEAR[k][G[k] + 1], now = GEAR[k][G[k]]; offer(k, 'hand', { one: 1, pic: k + Math.min(G[k] + 1, GEAR[k].length - 1), step: [G[k], GEAR[k].length - 1], name: (t || now).name, info, gain: () => `${say(now)} → ${say(t)}`, price: () => t ? t.cost * C : Infinity, buy: () => send({ a: 'gear', id: k }) }); }
   const show = { size: g => fmt(holds(g), 1) + ' L', suck: g => fmt(STRAWS[g.straw].v * skill(g, 'suck'), 2) + ' L/s', speed: g => pct(skill(g, 'speed')), air: g => fmt(breath(g), 1) + ' s', carry: g => pct(skill(g, 'carry')) }, tell = { size: 'Mehr Platz im Mund', suck: 'Schneller trinken', speed: 'Schneller laufen und schwimmen', air: 'Länger tauchen', carry: 'Ein voller Eimer bremst weniger' };
   for (const k in SKILL) { const l = G.sk[k] | 0; offer('sk' + k, 'hand', { pic: 'sk.' + k, lv: Math.min(10, l + 1), step: [l, SKILL[k].max], name: SKILL[k].name, info: tell[k], gain: n => `${show[k](G)} → ${show[k]({ ...G, sk: { ...G.sk, [k]: l + n } })}`, price: j => stepCost(SKILL[k], l + j) * C, buy: n => send({ a: 'skill', id: k, n }), hide: k === 'carry' && !G.pail }); }
-  for (const k of ['price', 'camel', 'hump', 'power', 'pump', 'hose', 'pipe', 'mach', 'salt', 'eff']) { const u = UP[k], l = S.up[k], at = n => k === 'hose' ? HOSE + HOSE_UP * n + ' m' : pct(mulOf(k, n)), no = !open(u.at); offer('up' + k, 'plant', { pic: 'up.' + k, lv: Math.min(10, l + 1), step: [l, u.max], name: u.name, info: u.info, gain: n => `${at(l)} → ${at(l + n)}`, price: j => stepCost(u, l + j), buy: n => send({ a: 'up', id: k, n }), lock: no, at: u.at, hide: no && !soon.up.includes(u) }); }
-  for (const k in BUILD) if (BUILD[k].meter) { const b = BUILD[k], no = !open(b.at), q = offer(k, 'parts', { one: 1, pic: k, lv: Au.levelOf(k, S.up), name: b.name, info: b.info, gain: () => `${b.cost / 2} € pro Meter`, price: () => 0, buy: () => { openShop(false); pickSlot(SLOTS.indexOf(k)); }, lock: no, at: b.at, hide: no && !soon.part.includes(b), free: 1 }); if (!no) text(q.c, 'Ziehen'); } else { const b = BUILD[k], no = !open(b.at), own = G.inv[k] | 0, r = offer(k, 'parts', { pic: k, lv: Au.levelOf(k, S.up), name: `${b.pack > 1 ? b.pack + ' × ' : ''}${b.name}`, own: own ? own + '×' : '', info: b.info, price: j => Math.round(b.cost * b.grow ** (b.grow > 1 ? S.n[k] + j * b.pack : 0)) * b.pack, buy: n => send({ a: 'part', t: k, n }), lock: no, at: b.at, hide: no && !soon.part.includes(b) }); r.own = own; }
+  for (const k of ['price', 'camel', 'hump', 'power', 'pump', 'hose', 'pipe', 'mach', 'salt', 'eff', 'brand', 'turbo', 'label']) { const u = UP[k], l = S.up[k], at = n => k === 'hose' ? HOSE + HOSE_UP * n + ' m' : pct(mulOf(k, n)), no = !open(u.at); offer('up' + k, 'plant', { pic: 'up.' + k, lv: Math.min(10, l + 1), step: [l, u.max], name: u.name, info: u.info, gain: n => `${at(l)} → ${at(l + n)}`, price: j => stepCost(u, l + j), buy: n => send({ a: 'up', id: k, n }), lock: no, at: u.at, hide: no && !soon.up.includes(u) }); }
+  for (const k in BUILD) if (BUILD[k].meter) { const b = BUILD[k], no = !open(b.at), q = offer(k, 'parts', { one: 1, pic: k, lv: Au.levelOf(k, S.up), name: b.name, info: b.info, gain: () => `${b.cost / 2} € pro Meter`, price: () => 0, buy: () => { openShop(false); pickSlot(SLOTS.indexOf(k)); }, lock: no, at: b.at, hide: no && !soon.part.includes(b), free: 1 }); if (!no) text(q.c, 'Ziehen'); } else { const b = BUILD[k], no = !open(b.at), own = G.inv[k] | 0, r = offer(k, 'parts', { pic: k, lv: Au.levelOf(k, S.up), name: `${b.pack > 1 ? b.pack + ' × ' : ''}${b.name}`, own: own ? own + '×' : '', info: b.info + (b.from || b.times ? `. Stärker mit „${UP.mach.name}“` : ''), gain: b.rate && t2(b, k) ? () => `${fmt(t2(b, k), 1)} L/s` : null, price: j => Math.round(b.cost * b.grow ** (b.grow > 1 ? S.n[k] + j * b.pack : 0)) * b.pack, buy: n => send({ a: 'part', t: k, n }), lock: no, at: b.at, hide: no && !soon.part.includes(b) }); r.own = own; }
   for (const k in tabs) { tabs[k].b.classList.toggle('on', k === tab); text(tabs[k].c, sums[k] ? sums[k] + '' : ''); tabs[k].c.hidden = !sums[k]; } for (const b of $('many').children) b.classList.toggle('on', +b.dataset.n === many); for (const k in tabs) { const t = tabs[k], src = pic(t.p, k === 'plant' ? 5 : 0); if (src && t.im.dataset.s !== src) { t.im.dataset.s = src; t.im.src = src; } }
   let p = rows[picked[tab]]; if (!p || p.d.hidden) { const l = Object.keys(rows).filter(k => !rows[k].d.hidden).sort((a, b) => rows[a].d.style.order - rows[b].d.style.order); p = rows[picked[tab] = l[0]]; } for (const k in rows) rows[k].d.classList.toggle('sel', rows[k] === p); if (p) { text($('dname'), p.n.textContent); text($('dinfo'), p.i.textContent); text($('dgain'), p.w.textContent); $('dback').hidden = !(tab === 'parts' && p.own); }
   $('detail').hidden = $('many').hidden = $('shelf').hidden = tab === 'more'; $('options').hidden = tab !== 'more';
@@ -433,6 +439,7 @@ if (!ONLINE) { const s = !fresh && mine3(); if (s) { const w = new World({ ...s,
 else { startScreen(); const w = url.searchParams.get('w'); if (w) fetch('welt?w=' + encodeURIComponent(w)).then(r => r.json()).then(k => { if (!k || playing) return; known = k; crewPick = k.crew; startScreen(); if (buildPlanet(k.crew, k.size)) home(); }).catch(() => {}); }
 $('go').onsubmit = e => { e.preventDefault(); clearTimeout(rebuild); const name = $('name').value.trim() || 'Gast'; mem.set('ozean-name', name); mem.set('ozean-leute', crewPick); startSound(); $('name').blur(); $('start').hidden = true; $('hud').hidden = false; playing = true; if (touch) document.documentElement.requestFullscreen?.({ navigationUI: 'hide' })?.catch(() => {}); if (ONLINE) connect(name); else { startSolo(fresh); if (fresh) history.replaceState(null, '', location.pathname); } lock(); };
 $('name').value = mem.get('ozean-name') || ''; $('mode').textContent = ONLINE ? 'Wer diesen Link öffnet, landet in derselben Welt.' : location.hostname.endsWith('.github.io') ? 'Testseite. Hier spielst du allein, dein Stand bleibt in diesem Browser.' : 'Solo-Version. Dein Stand wird in diesem Browser gespeichert.'; if (ONLINE && !url.searchParams.has('w')) $('mode').textContent = 'Nach dem Start kopierst du im Laden den Link für deine Freunde.';
+if (ONLINE && once.get('ozean-weiter') && url.searchParams.has('w')) { once.set('ozean-weiter', ''); setTimeout(() => { $('go').requestSubmit(); toast('Update geladen', 0, 6000); }, 300); }
 window.claude?.hot?.snapshot?.(() => { saveSolo(); return {}; });
 
 // ---------- Zielen und Bauen
@@ -450,14 +457,14 @@ function facing(i) { let best = 0, bd = -2; const s = V(); for (let k = 0; k < 4
 let use = 0, target = -1;
 // ---------- Rohr und Band ziehen: gedrückt halten, Weg zeigen, beim Loslassen bauen
 let route = [], routeT = ''; const trail = inst(new T.BoxGeometry(1, 1, 1), new T.MeshBasicMaterial({ transparent: true, opacity: .65 }), 200); trail.castShadow = trail.receiveShadow = false; trail.count = 0;
-const fits = (t, i) => !isOffice(i) && !wet(i) && (!layout.has(i) || layout.get(i).t === t);
+const fits = (t, i) => !isOffice(i) && !wet(i) && (!layout.has(i) || layout.get(i).t === (t === 'main' ? 'pipe' : t));
 function pull(t, i) {
   if (!route.length || routeT !== t) { if (!fits(t, i)) { if (wet(i)) toast('Noch unter Wasser', 1, 900); return; } route = [i]; routeT = t; return; }
   const k = route.indexOf(i); if (k >= 0) { route.length = k + 1; return; } // zurückziehen kürzt
   const from = route.at(-1), prev = new Map([[from, -1]]), q = [from]; for (let n = 0; n < q.length && n < 1500 && !prev.has(i); n++) for (let s = 0; s < 4; s++) { const j = NB[q[n] * 4 + s]; if (!prev.has(j) && !route.includes(j) && fits(t, j)) { prev.set(j, q[n]); q.push(j); } }
   if (!prev.has(i)) return; const way = []; for (let j = i; j !== from; j = prev.get(j)) way.unshift(j); route.push(...way); if (route.length > 200) route.length = 200;
 }
-const routeCost = () => route.filter(i => !layout.has(i)).length;
+const routeCost = () => route.filter(i => !layout.has(i) || routeT === 'main' && layout.get(i).f !== 2).length;
 function showRoute() {
   const on = route.length > 0, p = $('pull'); if (on && (!down || !$('shop').hidden || SLOTS[slot] !== routeT)) { if (!down && $('shop').hidden && SLOTS[slot] === routeT) { placedAt = performance.now(); send({ a: 'line', t: routeT, p: route, d: facing(route[0]) }); } route = []; }
   if (!route.length) { if (trail.count) { trail.count = 0; } p.hidden = true; return; }
@@ -480,10 +487,10 @@ function interact() {
     }
   }
   showRoute(); const inf = $('info');
-  if (b) { const k = [b.i, b.t, b.s, b.q, b.v, b.f].join(); inf.hidden = false; if (inf.dataset.k !== k) { inf.dataset.k = k; const bad = !CALM.includes(b.s) || b.s === 'weak' || b.s === 'slow'; inf.replaceChildren(el('b', '', BUILD[b.t].name)); const say = (t, c = '') => inf.append(el('div', c, t)), B = BUILD[b.t];
+  if (b) { const k = [b.i, b.t, b.s, b.q, b.v, b.f].join(); inf.hidden = false; if (inf.dataset.k !== k) { inf.dataset.k = k; const bad = !CALM.includes(b.s) || b.s === 'weak' || b.s === 'slow'; inf.replaceChildren(el('b', '', BUILD[b.t === 'pipe' && b.f === 2 ? 'main' : b.t].name)); const say = (t, c = '') => inf.append(el('div', c, t)), B = BUILD[b.t];
     if (b.t === 'station') say('Hier kannst du Mund und Eimer leeren'); else if (b.t === 'pole') say('Versorgt alles im Umkreis von 9 m'); else {
       if (B.gen) say(`${fmt(b.q, 1)} von ${fmt(b.cap, 1)} Kilowatt`); else if (B.store) say(`${Math.round(b.f * 100)} % geladen${Math.abs(b.q) > .05 ? `, ${fmt(Math.abs(b.q), 1)} kW` : ''}`); else say(`${fmt(b.q, 1)} von ${fmt(b.cap, 1)} Liter pro Sekunde`);
-      if (b.t === 'tower') say(`${fmt(b.f * B.hold)} von ${fmt(B.hold)} Liter drin`); if (b.t === 'valve') say(`Geradeaus / rechts / links: ${SPLITS[b.f][0]}. ${touch ? 'Mit Einstellen ändern' : 'Mit F ändern'}`); if (b.q > .001 && b.v > 0 && !SOURCE(b.t)) say(`Wert: ${b.v.toFixed(2).replace('.', ',')} € pro Liter`); if (B.salt && b.q > .001 && b.s !== 'dirty') say(`Dazu Salz für ${fmt(b.q * B.salt * mulOf('salt', S.up.salt) * mulOf('price', S.up.price), 2)} € pro Sekunde`); if ((B.from || B.times) && b.q > .001 && b.s !== 'dirty' && b.s !== 'loop') say(`Bringt ${fmt(b.q * (B.from ? b.v - B.from : b.v - b.v / B.times) * mulOf('price', S.up.price), 2)} € pro Sekunde mehr`, 'plus'); if (B.from && b.s === 'ok' && b.q < b.cap * .6) say(`Nur zu ${Math.round(b.q / b.cap * 100)} % ausgelastet, hier passt mehr Wasser durch`); if (B.kw) say(b.f < 0 ? 'Läuft ohne Strom weiter, stand schon in Version 3' : `Braucht bis zu ${fmt(B.kw * mulOf('eff', S.up.eff), 1)} kW Strom`);
+      if (b.t === 'tower') say(`${fmt(b.f * B.hold)} von ${fmt(B.hold)} Liter drin`); if (b.t === 'valve') say(`Geradeaus / rechts / links: ${SPLITS[b.f][0]}. ${touch ? 'Mit Einstellen ändern' : 'Mit F ändern'}`); if (b.q > .001 && b.v > 0 && !SOURCE(b.t)) say(`Wert: ${b.v.toFixed(2).replace('.', ',')} € pro Liter`); if (B.salt && b.q > .001 && b.s !== 'dirty') say(`Dazu Salz für ${fmt(b.q * B.salt * mulOf('salt', S.up.salt) * priceOf(S.up), 2)} € pro Sekunde`); if ((B.from || B.times) && b.q > .001 && b.s !== 'dirty' && b.s !== 'loop') say(`Bringt ${fmt(b.q * (B.from ? b.v - B.from : b.v - b.v / B.times) * priceOf(S.up), 2)} € pro Sekunde mehr`, 'plus'); if (B.from && b.s === 'ok' && b.q < b.cap * .6) say(`Nur zu ${Math.round(b.q / b.cap * 100)} % ausgelastet, hier passt mehr Wasser durch`); if (B.kw) say(b.f < 0 ? 'Läuft ohne Strom weiter, stand schon in Version 3' : `Braucht bis zu ${fmt(B.kw * mulOf('eff', S.up.eff), 1)} kW Strom`);
       say(STATE[b.s], bad ? 'bad' : ''); if (b.s === 'full' && (B.from || B.times)) say(S.up.mach < UP.mach.max ? `Schafft mehr mit „${UP.mach.name}“ im Laden (Stufe ${S.up.mach} von ${UP.mach.max})` : 'Stell eine zweite daneben oder nimm die große Ausgabe'); } } } else inf.hidden = true; if (!$('shop').hidden) inf.hidden = true;
 }
 function compass() { // Weg zur nächsten Ausleerstation

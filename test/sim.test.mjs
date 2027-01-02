@@ -93,3 +93,12 @@ test('Veredeln lohnt sich mehr als noch eine Pumpe, und eine große Anlage reich
   for (const k of ['filter', 'desal', 'fizz', 'lemo', 'fine', 'salin', 'gush', 'brew']) { assert.ok(je(k, B[k].value - B[k].from + (B[k].salt || 0)) < roh * .8, k); } assert.ok(je('bottle', B.lemo.value * (B.bottle.times - 1)) < roh * .8);
   for (const k of ['fine', 'salin', 'gush', 'brew', 'bottle']) assert.ok(B[k].rate >= B.big.rate, k); assert.ok(UP.mach.f >= UP.pump.f);
 });
+test('Hauptleitung: über alte Rohre ziehen, mehr Durchfluss, Abriss zahlt zurück, Speichern behält sie', () => {
+  const w = rich(); w.up.pump = L5(60); for (let n = 0; n < 3; n++) put(w, 'pipe', c(U, V - n)); for (const [a, b] of [[U, V - 3], [U - 1, V], [U - 1, V - 1]]) put(w, 'pump', c(a, b)); w.solve(); near(w.flow.litres, 8); const m = w.money = 1e6, P = [0, 1, 2].map(n => c(U, V - n));
+  assert.equal(w.act('p', { a: 'line', t: 'main', p: P.slice(0, 1) }), ''); w.solve(); assert.ok(w.flow.litres > 8.1); assert.equal(w.act('p', { a: 'line', t: 'main', p: P }), ''); near(w.money, m - 3 * BUILD.main.cost); w.solve(); near(w.b.get(P[0]).net.cap, 80); assert.equal(w.have('main'), 3); assert.equal(w.b.size, 6);
+  assert.equal(new World(JSON.parse(JSON.stringify(w.save(0))), 0).have('main'), 3); w.act('p', { a: 'remove', i: P[2] }); near(w.money, m - 2 * BUILD.main.cost); const z = new World(null, 0); z.players.set('p', {}); z.money = 1e6; assert.match(z.act('p', { a: 'line', t: 'main', p: P }), /freigeschaltet/);
+});
+test('Spätes Spiel: Saft, Kühlung, Wasserwerk, Marke', () => {
+  const w = rich(); line(w, ['ice', 'juice', 'lemo', 'fizz', 'works', 'pump']); w.solve(); near(w.flow.cash - w.flow.salt, PUMP * 20); const a = w.mult('price'); w.up.brand = 1; near(w.mult('price'), a * 1.2); w.up.turbo = 1; w.solve(); near(w.flow.litres, PUMP * 1.15);
+  const at = Object.values(BUILD).concat(Object.values(UP)).map(b => b.at).filter(x => x >= 20).sort((x, y) => x - y); for (let k = 1; k < at.length; k++) assert.ok(at[k] - at[k - 1] <= 9, 'Lücke bei ' + at[k]); assert.ok(at.at(-1) > 80);
+});
