@@ -18,8 +18,8 @@ const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
 let S = null, me = 0, G = { straw: 0, mouth: 0, pail: 0, m: 0, p: 0, sk: {}, inv: {} }, layout = new Map(), peers = [], playing = false;
 // Die Kugel: Felder aus globe.js, dazu glatte Höhen für Boden und Füße (CH = Ecken, HG = Feldmitte)
 let RAD, GRID, CELLS, DIR, NB, BACK, H, START, OFFICE, cellAt, locate, dist, isOffice, at, CH, HG, SIZE, LEVEL = 0;
-function loadGrid(crew) {
-  const g = makeGlobe(crew); ({ R: RAD, M: GRID, CELLS, DIR, NB, BACK, H, START, OFFICE, cellAt, locate, dist, isOffice, at } = g);
+function loadGrid(crew, size) {
+  const g = makeGlobe(crew, size); ({ R: RAD, M: GRID, CELLS, DIR, NB, BACK, H, START, OFFICE, cellAt, locate, dist, isOffice, at } = g);
   const N = GRID + 1, n = new Uint8Array(6 * N * N), rim = new Map(); CH = new Float32Array(6 * N * N); HG = new Float32Array(CELLS);
   for (let i = 0; i < CELLS; i++) { const f = i / (GRID * GRID) | 0, v = (i / GRID | 0) % GRID, k = f * N * N + v * N + i % GRID; for (const c of [k, k + 1, k + N, k + N + 1]) { CH[c] += H[i]; n[c]++; } }
   for (let f = 0; f < 6; f++) for (let v = 0; v < N; v++) for (let u = 0; u < N; u += v % GRID ? GRID : 1) { const k = f * N * N + v * N + u, key = dirAt(f, u / GRID * 2 - 1, v / GRID * 2 - 1).map(a => Math.round(a * 3000)).join(); const e = rim.get(key); if (e) e.push(k); else rim.set(key, [k]); }
