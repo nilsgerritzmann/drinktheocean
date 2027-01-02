@@ -436,7 +436,7 @@ let use = 0, target = -1;
 let route = [], routeT = ''; const trail = inst(new T.BoxGeometry(1, 1, 1), new T.MeshBasicMaterial({ transparent: true, opacity: .65 }), 200); trail.castShadow = trail.receiveShadow = false; trail.count = 0;
 const fits = (t, i) => !isOffice(i) && !wet(i) && (!layout.has(i) || layout.get(i).t === t);
 function pull(t, i) {
-  if (!route.length || routeT !== t) { if (!fits(t, i)) { toast(wet(i) ? 'Noch unter Wasser' : 'Feld ist belegt', 1, 900); return; } route = [i]; routeT = t; return; }
+  if (!route.length || routeT !== t) { if (!fits(t, i)) { if (wet(i)) toast('Noch unter Wasser', 1, 900); return; } route = [i]; routeT = t; return; }
   const k = route.indexOf(i); if (k >= 0) { route.length = k + 1; return; } // zurückziehen kürzt
   const from = route.at(-1), prev = new Map([[from, -1]]), q = [from]; for (let n = 0; n < q.length && n < 1500 && !prev.has(i); n++) for (let s = 0; s < 4; s++) { const j = NB[q[n] * 4 + s]; if (!prev.has(j) && !route.includes(j) && fits(t, j)) { prev.set(j, q[n]); q.push(j); } }
   if (!prev.has(i)) return; const way = []; for (let j = i; j !== from; j = prev.get(j)) way.unshift(j); route.push(...way); if (route.length > 200) route.length = 200;
