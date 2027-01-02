@@ -23,12 +23,15 @@ landM.onBeforeCompile = s => {
    vec3 nn=normalize(vW),bb=blend3(nn);float net,net2,hh=length(vW)-uR-uLevel;vec4 g1=tri(vW*.045,bb,net),g2=${LOW ? 'g1;net2=net' : 'tri(vW*.31,bb,net2)'};
    diffuseColor.rgb*=.8+.24*g1.w+.2*g2.w;
    ${LOW ? '' : 'float nc;vec3 cp=vW*.0065+vec3(uT*.0011,0.,uT*.0008);float cl=tri(cp,bb,nc).w;if(uFar<.5)diffuseColor.rgb*=mix(vec3(.74,.77,.84),vec3(1.03),smoothstep(.4,.56,cl));float vd=length(vW-cameraPosition);vec4 fine=vd<26.?tri(vW*1.7,bb,nc):vec4(0.,0.,0.,.5);fine*=vd<26.?1.:1.;fine.xyz*=smoothstep(26.,4.,vd);diffuseColor.rgb*=1.+(fine.w-.5)*.22*smoothstep(26.,4.,vd);'}
+ float rk=0.;vec3 rd=normalize(vec3(.62,.35,.7)-nn*dot(nn,vec3(.62,.35,.7)));
+   ${LOW ? '' : 'float ph=dot(vW,vec3(.62,.35,.7))*8.5+g1.w*30.+g2.w*5.;rk=cos(ph)*smoothstep(34.,5.,vd)*smoothstep(.35,.6,g1.w+.1)*(1.-uFar);diffuseColor.rgb*=1.+.07*sin(ph)*abs(rk);'}
+   float bed=smoothstep(-.5,-1.6,length(vW)-uR)*smoothstep(.15,.9,hh);if(bed>0.){float cr;vec4 g4=tri(vW*.085+g1.xyz*.02,bb,cr);float ln=smoothstep(.72,.95,cr);diffuseColor.rgb*=1.-bed*(.2*ln*(1.-uFar)+.1*smoothstep(.45,.6,g4.w));diffuseColor.rgb+=bed*.1*smoothstep(.5,.7,cr)*(1.-ln)*(1.-uFar);}
    float dry=smoothstep(.02,.7,hh+(g1.w-.5)*.5);diffuseColor.rgb*=mix(vec3(.74,.67,.6),vec3(1.),dry);
    if(hh<.3&&uFar<.5){float w2=smoothstep(0.,-.35,hh);vec3 deep=mix(vec3(.13,.5,.52),vec3(.02,.13,.25),smoothstep(1.,12.,-hh));
     diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.62,.95,.95)*.6+deep*.4,w2*(.35+.65*smoothstep(0.,6.,-hh)));
     vec4 g3=tri(vW*.13+vec3(uT*.012,-uT*.009,uT*.01),bb,net);diffuseColor.rgb+=net*net*.3*w2*smoothstep(7.,.3,-hh)*vec3(.8,1.,.9);
     float wash=.05+.07*sin(uT*.9+g1.w*22.);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.95,1.,.97),.85*smoothstep(.07,.0,abs(hh-wash))*smoothstep(.3,.55,g2.w+.12));}`)
-  .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\nnormal=normalize(normal+(viewMatrix*vec4(g2.xyz*.38+g1.xyz*.22${LOW ? '' : '+fine.xyz*.3'},0.)).xyz);`)
+  .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\nnormal=normalize(normal+(viewMatrix*vec4(g2.xyz*.38+g1.xyz*.22${LOW ? '' : '+fine.xyz*.3+rd*rk*.3'},0.)).xyz);`)
   .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(.3,.95,max(dry,smoothstep(-.02,-.25,hh)));');
 };
 
@@ -36,10 +39,11 @@ landM.onBeforeCompile = s => {
 export const seaM = new T.ShaderMaterial({ transparent: true, side: T.DoubleSide, fog: true, uniforms: { ...T.UniformsUtils.clone(T.UniformsLib.fog), ...U },
   vertexShader: `attribute float ground;varying float vG;varying vec3 vW;uniform float uT,uR,uLevel;
 #include <fog_pars_vertex>
-void main(){vec3 w=position*(uR+uLevel);w+=position*(.055*sin(w.x*.6+uT*1.4)+.055*sin(w.z*.7-uT*1.1+w.y*.5));vW=w;vG=ground;vec4 mvPosition=viewMatrix*vec4(w,1.);gl_Position=projectionMatrix*mvPosition;
+varying float vS;
+void main(){vec3 w=position*(uR+uLevel);float a=w.x*.42+w.y*.2+uT*1.25,c=w.z*.55-w.y*.3-uT*1.05;vS=.6*sin(a)+.4*sin(c+.7*sin(a*.5));w+=position*vS*mix(.05,.15,smoothstep(.2,3.,uLevel-ground));vW=w;vG=ground;vec4 mvPosition=viewMatrix*vec4(w,1.);gl_Position=projectionMatrix*mvPosition;
 #include <fog_vertex>
 }`,
-  fragmentShader: `varying float vG;varying vec3 vW;
+  fragmentShader: `varying float vG,vS;varying vec3 vW;uniform vec3 uMid;
 ${TRI}
 #include <fog_pars_fragment>
 #ifndef USE_FOG
@@ -47,17 +51,22 @@ const vec3 fogColor=vec3(0.);const float fogNear=1.,fogFar=2.;
 #endif
 void main(){
  vec3 n=normalize(vW),b=blend3(n),ry=normalize(vW-cameraPosition);float d=max(0.,uLevel-vG),view=length(vW-cameraPosition),net,net2;
- vec3 k=mix(vec3(.27,.78,.66),vec3(.03,.42,.5),smoothstep(0.,4.,d));k=mix(k,vec3(.008,.13,.3),smoothstep(3.,17.,d));
- vec4 A=tri(vW*.052+vec3(uT*.011,uT*.008,-uT*.009),b,net),B=${LOW ? 'A.yzxw;net2=net' : 'tri(vW*.17-vec3(uT*.021,-uT*.016,uT*.019),b,net2)'};
+ vec3 k=mix(vec3(.1,.72,.68),vec3(.0,.42,.6),smoothstep(0.,1.5,d));k=mix(k,vec3(.0,.17,.44),smoothstep(1.2,6.,d));k=mix(k,vec3(.003,.06,.24),smoothstep(6.,19.,d));
+ float foam=0.;vec4 A=tri(vW*.052+vec3(uT*.011,uT*.008,-uT*.009),b,net),B=${LOW ? 'A.yzxw;net2=net' : 'tri(vW*.17-vec3(uT*.021,-uT*.016,uT*.019),b,net2)'};
  float amp=mix(.5*exp(-view*.02)+.07,.12,uFar);vec3 N=normalize(n+(A.xyz*.55+B.xyz)*amp);
  if(!gl_FrontFacing){vec3 M=normalize(n+(A.xyz*.5+B.xyz)*.22);float c=dot(ry,M),win=smoothstep(.56,.74,c);vec3 w=mix(fogColor*1.15+vec3(.05,.16,.15)*(A.w+net2*.8)*uDay,uHor*.55+uZen*.5+vec3(1.,.95,.8)*pow(max(dot(ry,normalize(uSun+(A.xyz+B.xyz)*.35)),0.),60.)*1.6*uDay,win);float ff=smoothstep(fogNear,fogFar*1.1,view);gl_FragColor=vec4(mix(w,fogColor,ff),.97);
  #include <colorspace_fragment>
  return;}
- k*=.82+.38*(A.w*.5+B.w*.5);float day=mix(.3+.7*uDay,.16+.94*smoothstep(-.1,.5,dot(n,uSun)),uFar);
- float fr=.03+.6*pow(1.-clamp(dot(N,-ry),0.,1.),4.);vec3 rf=reflect(ry,N);float up=abs(dot(rf,n));
- k=mix(k,mix(uHor,uZen*1.3,smoothstep(.04,.7,up))/max(.3,mix(1.,.3+.7*uDay,1.-uFar)),fr*smoothstep(0.,.8,d)*mix(1.,.55,uFar));
- float sp=max(dot(rf,uSun),0.);k=k*day+vec3(1.,.88,.62)*mix(smoothstep(-.1,.1,dot(n,uSun)),1.,uFar)*(pow(sp,240.)*2.6+pow(sp,20.)*.1);
- float al=max(mix(.42,.95,smoothstep(0.,3.6,d)),fr);if(uFar>.5)al=mix(.75,.98,smoothstep(0.,3.,d));
+ k*=.74+.5*(A.w*.5+B.w*.5)+.14*vS*(1.-uFar);float day=mix(.3+.7*uDay,.16+.94*smoothstep(-.1,.5,dot(n,uSun)),uFar);
+ float fr=.02+.42*pow(1.-clamp(dot(N,-ry),0.,1.),4.);vec3 rf=reflect(ry,N);float up=abs(dot(rf,n));
+ k=mix(k,mix(mix(uHor,uMid,.6),uZen*1.2,smoothstep(.02,.5,up))/max(.3,mix(1.,.3+.7*uDay,1.-uFar)),fr*smoothstep(0.,.8,d)*mix(1.,.55,uFar));
+ float sp=max(dot(rf,uSun),0.);k=k*day+vec3(1.,.88,.62)*mix(smoothstep(-.1,.1,dot(n,uSun)),1.,uFar)*(pow(sp,240.)*2.6+pow(sp,20.)*.12);
+ if(uFar<.5){float near=smoothstep(60.,12.,view);
+  float band=sin(d*8.5+uT*1.3+A.w*16.),sh=smoothstep(.55,.95,band)*smoothstep(1.05,.12,d)*smoothstep(.45,.62,B.w+.06);
+  float cap=smoothstep(.5,.95,vS+(A.w-.5)*1.3)*smoothstep(.45,.85,net2)*smoothstep(1.,3.,d);
+  foam=clamp(sh*.7+cap*.7,0.,1.);k=mix(k,vec3(.93,1.,.99)*mix(.35,1.,uDay),foam);
+  ${LOW ? '' : 'if(near>0.){float n3;vec4 S=tri(vW*.75+vec3(uT*.05,-uT*.04,uT*.045),b,n3);k+=vec3(1.,.95,.8)*near*uDay*smoothstep(.55,.95,dot(normalize(rf+S.xyz*.55),uSun))*pow(S.w,6.)*5.;}'}}
+ float al=max(max(mix(.38,.97,smoothstep(0.,1.7,d)),fr),foam*.95);if(uFar>.5)al=mix(.75,.98,smoothstep(0.,3.,d));
  gl_FragColor=vec4(k,al);
  #include <colorspace_fragment>
  #include <fog_fragment>
