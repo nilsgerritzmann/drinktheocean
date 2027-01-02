@@ -64,8 +64,8 @@ function place(g, i, d = 0, h) { const m = basis(i, d, h); g.quaternion.setFromR
 
 // ---------- Planet: Boden, Meer und Deko hängen an der Größe der Welt und werden zusammen neu gebaut
 let earth = new T.Group(), chunks = []; scene.add(earth);
-const TINT = [[LAND, '#f6dfae'], [-1.2, '#efd09a'], [-5, '#eeb083'], [-9, '#dd8a7c'], [-13, '#b96f92'], [-17, '#8767a6'], [-20.5, '#5f5fa6'], [-DEPTH, '#44528f']].map(([h, c]) => [h, new T.Color(c)]);
-const tint = (h, k) => { let n = 0; while (n < 6 && h < TINT[n + 1][0]) n++; const [a, A] = TINT[n], [b, B] = TINT[n + 1]; return k.copy(A).lerp(B, Math.max(0, Math.min(1, (a - h) / (a - b)))); };
+const TINT = [[LAND, '#f6dfae'], [-.6, '#efcf98'], [-1.8, '#e6b47c'], [-5, '#e39a6a'], [-9, '#d97c6e'], [-13, '#b96f92'], [-17, '#8767a6'], [-20.5, '#5f5fa6'], [-DEPTH, '#44528f']].map(([h, c]) => [h, new T.Color(c)]);
+const tint = (h, k) => { let n = 0; while (n < TINT.length - 2 && h < TINT[n + 1][0]) n++; const [a, A] = TINT[n], [b, B] = TINT[n + 1]; return k.copy(A).lerp(B, Math.max(0, Math.min(1, (a - h) / (a - b)))); };
 // Ein Würfelkugel-Netz: n Felder je Kante, Ausschnitt ab (u0, v0) mit w x w Feldern
 function patch(f, n, u0, v0, w, radius, color) {
   const N = w + 1, pos = new Float32Array(N * N * 3), idx = new (N * N > 65535 ? Uint32Array : Uint16Array)(w * w * 6), col = color && new Uint8Array(N * N * 3), k = new T.Color();
@@ -96,8 +96,19 @@ function crowd(make, cells, size = () => 1, shade = false, glow = false) {
   if (!cells.length) return; const k = crowds.length, [hi, lo] = [true, false].map(d => { detail.hi = d; Mo.reseed(7 + k); const m = new T.InstancedMesh(geoOf(make()), glow ? GLOW : make === Mo.palm || make === Mo.bush ? LEAFY : PAINT, cells.length); m.castShadow = shade && d; m.receiveShadow = true; m.frustumCulled = false; m.count = 0; earth.add(m); return m; }); detail.hi = true;
   crowds.push({ hi, lo, l: cells.map(c => { const q = basis(c, rnd() * 4 | 0, HG[c], new T.Matrix4()), z = size(c), e = { n: up(c), q, gone: false }; q.scale(V(z, z, z)); deco.set(c, e); return e; }) });
 }
-let decoAt = '';
-function drawDeco() { const far = !playing || globe, key = far ? 'f' : P.c + '', n = Math.cos((LOW ? 16 : 32) / RAD), c = Math.cos(Math.min(1.5, 90 / RAD)); if (key === decoAt) return; decoAt = key; for (const g of crowds) { g.hi.count = g.lo.count = 0; for (const e of g.l) { const d = far ? .99 * c + .01 * n : e.n.dot(P.n); if (e.gone || d < c) continue; const m = d > n ? g.hi : g.lo; m.setMatrixAt(m.count++, e.q); } g.hi.instanceMatrix.needsUpdate = g.lo.instanceMatrix.needsUpdate = true; } }
+let decoAt = '', litter = [];
+// Kleinkram am Boden, nur rund um den Spieler. Was wo liegt, hängt allein vom Feld ab, jeder sieht also dasselbe
+function buildLitter() { const n = LOW ? 260 : 900; litter = ['grass', 'pebble', 'shell', 'weed', 'twig'].map(k => { detail.hi = false; const m = new T.InstancedMesh(geoOf(group(Mo.LITTER[k]())), k === 'grass' || k === 'weed' ? LEAFY : PAINT, n); detail.hi = true; m.count = 0; m.receiveShadow = true; m.frustumCulled = false; m.setColorAt(0, new T.Color()); earth.add(m); return m; }); }
+const LC = [['#ffffff', '#e9ffc9', '#fff0b0'], ['#ffffff', '#d8c8bb', '#a9b4bb'], ['#ffffff', '#ffc9bd', '#ffe3a8', '#d9c4ff'], ['#c98a72', '#b39a5e', '#9c6a86'], ['#ffffff']], lq = new T.Quaternion(), lk = new T.Color();
+function drawLitter() {
+  for (const m of litter) m.count = 0; const R = LOW ? 11 : 24, seen = new Set([P.c]), q = [P.c];
+  for (let a = 0; a < q.length; a++) { const c = q[a]; for (let s = 0; s < 4; s++) { const j = NB[c * 4 + s]; if (!seen.has(j)) { seen.add(j); if (dist(j, P.c) < R) q.push(j); } }
+    if (layout.has(c) || isOffice(c)) continue; let z = (c * 48271 + 11) % 2147483647; const r = () => (z = z * 16807 % 2147483647) / 2147483647; r(); const h = HG[c], clump = r() < .22, n = clump ? 4 : r() < .5 ? 1 : 0, kind = h > .25 ? clump ? 0 : [1, 2, 4, 0][r() * 4 | 0] : clump ? r() < .55 ? 3 : 1 : [1, 2, 2, 4][r() * 4 | 0];
+    for (let i = 0; i < n; i++) { const m = litter[kind], e = clump ? .7 : 1.6, d = up(c).multiplyScalar(RAD); if (m.count >= m.instanceMatrix.count) break; D.matrix.copy(basis(c, 0)); D.matrix.elements[12] = D.matrix.elements[13] = D.matrix.elements[14] = 0; d.add(V((r() - .5) * e, 0, (r() - .5) * e).applyMatrix4(D.matrix)).normalize();
+      const g = ground(d.x, d.y, d.z), k = (.7 + r() * .7) * (kind === 3 && g < LEVEL ? 1.7 : 1) * Math.min(1, (R + 1 - dist(c, P.c)) / 5); lq.setFromUnitVectors(Y, d); D.position.copy(d).multiplyScalar(RAD + g); D.quaternion.setFromAxisAngle(Y, r() * 6.3).premultiply(lq); D.scale.setScalar(k); D.updateMatrix(); m.setMatrixAt(m.count, D.matrix); const L = LC[kind]; m.setColorAt(m.count++, lk.set(L[r() * L.length | 0])); } }
+  flushI(...litter);
+}
+function drawDeco() { const far = !playing || globe, key = far ? 'f' : P.c + '', n = Math.cos((LOW ? 16 : 32) / RAD), c = Math.cos(Math.min(1.5, 90 / RAD)); if (key === decoAt) return; decoAt = key; if (far) for (const m of litter) m.count = 0; else drawLitter(); for (const g of crowds) { g.hi.count = g.lo.count = 0; for (const e of g.l) { const d = far ? .99 * c + .01 * n : e.n.dot(P.n); if (e.gone || d < c) continue; const m = d > n ? g.hi : g.lo; m.setMatrixAt(m.count++, e.q); } g.hi.instanceMatrix.needsUpdate = g.lo.instanceMatrix.needsUpdate = true; } }
 const ring = (m, a) => { const d = V(Math.sin(m / RAD) * Math.cos(a), Math.cos(m / RAD), Math.sin(m / RAD) * Math.sin(a)); return cellAt(d.x, d.y, d.z); };
 function buildDeco() { // je tiefer, desto seltsamer
   deco.clear(); crowds = []; decoAt = ''; seed = 7; const l = { palm: [], bush: [], star: [], rock: [], coral0: [], coral1: [], coral2: [], ruin: [], house: [], lamp: [], wreck: [], whale: [] };
@@ -115,7 +126,7 @@ float.length = 0; for (let i = 0, k = 0; k < 60 && i < 900; i++) { // treibt auf
 }
 let sky = group();
 function buildSky() {
-  sky = group(); earth.add(sky); { const cm = cloudM; for (let i = 0; i < 60; i++) { const c = group(), n = 3 + rnd() * 3 | 0; for (let k = 0; k < n; k++) { const b = new T.Mesh(new T.IcosahedronGeometry(2.6 + rnd() * 1.6 - Math.abs(k - n / 2) * .4, 2), cm); b.position.set((k - n / 2) * 3.2, rnd(), rnd() * 2); b.scale.y = .6; c.add(b); } const g = Math.acos(1 - 2 * (i + .5) / 60), a = i * 2.4; c.position.setFromSphericalCoords(RAD + 24 + rnd() * 14, g, a); c.quaternion.setFromUnitVectors(V(0, 1, 0), c.position.clone().normalize()); sky.add(c); } }
+  sky = group(); earth.add(sky); { const cm = cloudM; for (let i = 0; i < 60; i++) { const n = 6 + rnd() * 5 | 0, big = 1 + rnd() * .9, P = []; for (let k = 0; k < n; k++) { const t = n > 1 ? k / (n - 1) * 2 - 1 : 0, r = (3.4 - Math.abs(t) * 1.7 + rnd() * 1.1) * big, b = new T.IcosahedronGeometry(r, LOW ? 1 : 2), x = t * n * 1.05 * big, y = (rnd() * 1.4 + (k % 2) * 1.5 * (1 - Math.abs(t))) * big, z = (rnd() - .5) * 4 * big, a = b.attributes.position; for (let v = 0; v < a.count; v++) { const w = a.getY(v) * .8 + y; a.setXYZ(v, a.getX(v) + x, w < -.6 * big ? -.6 * big + (w + .6 * big) * .22 : w, a.getZ(v) + z); } P.push(b); } const q = new T.BufferGeometry(); for (const k of ['position', 'normal']) { const l = P.map(b => b.attributes[k].array), o = new Float32Array(l.reduce((s, a) => s + a.length, 0)); let w = 0; for (const a of l) { o.set(a, w); w += a.length; } q.setAttribute(k, new T.BufferAttribute(o, 3)); } const c = new T.Mesh(q, cm); const g = Math.acos(1 - 2 * (i + .5) / 60), a = i * 2.4; c.position.setFromSphericalCoords(RAD + 24 + rnd() * 14, g, a); c.quaternion.setFromUnitVectors(V(0, 1, 0), c.position.clone().normalize()); sky.add(c); } }
 }
 const gulls = [0, 1, 2, 3].map(i => { const g = bake(Mo.gull()), { L, Q } = g.userData; bake(L); bake(Q); scene.add(g); return { g, L, Q, i }; });
 const stars = new T.Points(new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute(Array.from({ length: 900 }, () => V(rnd() - .5, rnd() - .5, rnd() - .5).normalize().multiplyScalar(1600).toArray()).flat(), 3)), new T.PointsMaterial({ color: '#fff3d6', size: 2.2, sizeAttenuation: false, fog: false, transparent: true, depthWrite: false })); stars.frustumCulled = false; stars.renderOrder = -9; scene.add(stars);
@@ -126,7 +137,7 @@ let built = 0;
 function buildPlanet(crew, size) {
   if (sizeOf(crew, size) === built) return false; built = sizeOf(crew, size); if (GRID !== built) loadGrid(crew, size);
   scene.remove(earth); earth.traverse(o => { o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose(); }); earth = new T.Group(); scene.add(earth);
-  buildLand(); buildSea(); buildDeco(); buildFloat(); buildSky(); kiosk = office(); findShore(); return true;
+  buildLand(); buildSea(); buildLitter(); buildDeco(); buildFloat(); buildSky(); kiosk = office(); findShore(); return true;
 }
 
 // ---------- Gebäude
@@ -235,7 +246,7 @@ function holdTool(k) {
   else if (k === 'pail' && G.pail) { g = pailModel(G.pail); g.scale.setScalar(G.pail < 3 ? .42 : .36); g.position.set(.42, -.62, -.95); g.rotation.set(.25, .3, 0); }
   else if (k === 'hammer') { g = MAKE.hammer(); g.scale.setScalar(.3); g.position.set(.4, -.55, -.8); g.rotation.y = 1.2; }
   else if (BUILD[k] && has(k)) { g = MAKE[k](); g.scale.setScalar(.15); g.position.set(.42, -.46, -.9); g.rotation.y = .5; }
-  if (g) { bake(g); g.traverse(o => { o.castShadow = o.receiveShadow = false; }); hand.add(g); }
+  if (g) { const a = Mo.LITTER.hand(k, G[k]); bake(a); a.traverse(o => { o.castShadow = o.receiveShadow = false; }); if (a.children.length) hand.add(a); bake(g); g.traverse(o => { o.castShadow = o.receiveShadow = false; }); hand.add(g); }
 }
 const drops = inst(new T.IcosahedronGeometry(.045, 0), mat('#4fdcef', { roughness: .2 }), 60); drops.castShadow = false;
 
