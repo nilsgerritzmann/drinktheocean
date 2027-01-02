@@ -52,7 +52,7 @@ export const MAKE = {
     g.add(box(.34, .16, .5, wood(1), x, h + .05, 0), cyl(.045, .045, .62, M.iron, x, h + .16, .2, 8, PI / 2), rod(V(x, h + .15, -.2), V(x, h + .15, -.95), .035, wood(2)), box(.05, .44, .5, M.red, x, h + .2, -1.02), wrap(.07, x, h + .15, -.55, .16, PI / 2));
     for (let i = 0; i < 8; i++) { const q = group(rod(V(0, .05, 0), V(0, .84, 0), .02, wood(3), 5), shade(box(.27, .55, .028, [M.cream, M.red, M.cream, M.teal][i % 4], .05, .54, .02, 0, .42), v => .9 + v.y * .4)); q.rotation.z = i * PI / 4; sail.add(q); } sail.add(cyl(.11, .11, .12, M.iron, 0, 0, .02, 10, PI / 2), ring(.46, .014, M.iron), ball(.06, M.rust, 0, 0, .1)); at(sail, x, h + .16, .52);
     pole.add(cyl(.022, .022, 1.25, M.iron, 0, .62, 0, 6), ball(.05, M.rust, 0, 1.25, 0), ball(.05, M.rust)); at(pole, x, 1.2, 0);
-    g.add(cyl(.16, .18, .85, M.rust, x, .75, 0, 12), ring(.175, .03, M.iron, x, 1.17, 0, PI / 2), ring(.19, .03, M.iron, x, .42, 0, PI / 2), rope([V(x, .98, .08), V(.05, 1.1, .1), V(.28, 1.42, .1), V(.5, 1.44, .1), V(.52, 1.28, .1)], .05, M.copper), at(barrel(M.blue, 0, .36, .84), .52, .31, .1), cyl(.3, .3, .03, M.water, .52, 1.13, .1, 14), gauge(x, .8, .2), rope([V(x, .5, .1), V(-.2, .45, .6), V(.1, .42, .8), V(.1, .45, 1)], .07, M.tealP), tap(.52, .55, .5)); g.userData = { sail, pole }; return g; },
+    g.add(cyl(.16, .18, .85, M.rust, x, .75, 0, 12), ring(.175, .03, M.iron, x, 1.17, 0, PI / 2), ring(.19, .03, M.iron, x, .42, 0, PI / 2), rope([V(x, .98, .08), V(.05, 1.1, .1), V(.28, 1.42, .1), V(.5, 1.44, .1), V(.52, 1.28, .1)], .05, M.copper), at(barrel(M.blue, 0, .36, .84), .52, .31, .1), cyl(.3, .3, .03, M.water, .52, 1.13, .1, 14), gauge(x, .8, .2), rope([V(x, .5, .1), V(-.2, .45, .6), V(.1, .42, .8), V(.1, .45, 1)], .07, M.steel), tap(.52, .55, .5)); g.userData = { sail, pole }; return g; },
   filter() { // Treppe aus drei Kisten: Kies, Kohle, Sand. Das Wasser läuft von einer in die nächste
     const g = group(deck(2)); [[.56, 1.62, M.rock], [.02, 1.14, M.dark], [-.52, .68, M.yellow]].forEach(([z, y, m], i) => { g.add(box(1.25, .07, .62, wood(i), 0, y - .2, z)); for (const s of [-1, 1]) g.add(box(1.34, .36, .06, wood(i * 2 + 1), 0, y, z + s * .29), box(.06, .36, .6, wood(i * 2), s * .65, y, z), cyl(.045, .05, y, wood(3), s * .6, y / 2 + .1, z, 7)); g.add(box(1.22, .2, .54, m, 0, y + .01, z)); if (detail.hi) for (let k = 0; k < 7; k++) g.add(ball(.07 + k % 3 * .025, m, sin(k * 2.3) * .5, y + .12, z + cos(k * 1.9) * .18)); g.add(box(.26, .04, .32, M.zinc, i % 2 ? .3 : -.3, y - .1, z - .4, -.35), box(.16, .34, .02, M.water, i % 2 ? .3 : -.3, y - .3, z - .5)); });
     g.add(cyl(.05, .05, .5, M.copper, 0, 1.7, .98, 8), wrap(.075, -.6, 1.3, .56), wrap(.075, .6, 1.3, .56)); return g; },
@@ -72,9 +72,9 @@ export const MAKE = {
 };
 function sign0(x, y, z) { return group(box(.44, .28, .04, M.cream, x, y, z), size(ball(.09, M.yellow, x, y, z + .03), 1.2, 1, .3)); }
 for (const k in MAKE) { const f = MAKE[k]; MAKE[k] = () => { const g = f(); for (const o of Object.values(g.userData)) g.add(o); return g; }; }
-for (const k of ['filter', 'desal', 'fizz', 'lemo', 'bottle']) { const f = MAKE[k]; MAKE[k] = () => { const g = f(); g.add(cyl(.2, .2, .4, M.iron, 0, .45, .9, 12, PI / 2), ring(.22, .035, M.rust, 0, .45, 1.06), cyl(.25, .25, .4, M.coral, 0, .45, -.9, 12, PI / 2), ring(.27, .035, M.white, 0, .45, -1.06), arrow(M.coral, 2.75)); return g; }; }
+for (const k of ['filter', 'desal', 'fizz', 'lemo', 'bottle']) { const f = MAKE[k]; MAKE[k] = () => { const g = f(); g.add(cyl(.2, .2, .4, M.iron, 0, .45, .9, 12, PI / 2), ring(.22, .035, M.rust, 0, .45, 1.06), cyl(.25, .25, .4, M.coral, 0, .45, -.9, 12, PI / 2), ring(.27, .035, M.white, 0, .45, -1.06), Object.assign(group(arrow(M.coral, 2.75)), { name: 'pfeil' })); return g; }; }
 MAKE.station = () => { const g = group(deck(5), at(barrel(M.blue, 0, .5, 1), 0, .31, -.1), shade(turned([[.2, 0], [.26, .1], [.9, .62], [.95, .66], [.9, .68], [0, .5]], M.red, 0, 1.28, -.1, 20), v => .75 + v.y * .5), ring(.94, .035, M.iron, 0, 1.95, -.1, PI / 2), cyl(.84, .84, .03, M.water, 0, 1.88, -.1, 20), at(sign('AUSLEEREN', 1.35, .38), 0, .78, .66, -.12)); for (let i = 0; i < 4; i++) { const a = i * PI / 2 + PI / 4; g.add(rod(V(cos(a) * .75, .3, sin(a) * .75 - .1), V(cos(a) * .86, 1.85, sin(a) * .86 - .1), .04, wood(i)), wrap(.06, cos(a) * .85, 1.7, sin(a) * .85 - .1)); } g.add(cyl(.035, .045, 1.5, wood(0), .78, 2.5, -.78, 7), box(.04, .36, .6, M.yellow, .78, 3, -.46)); return g; };
-MAKE.pipe = () => group(cyl(.24, .24, 1.5, M.steel, -.2, .5, 0, 12, 0, 0, PI / 2), cyl(.24, .24, 1, M.steel, .45, .95, 0, 12), ball(.34, M.rust, .45, .5), ring(.27, .05, M.iron, -.9, .5, 0, 0, PI / 2), ring(.27, .05, M.iron, .45, 1.4, 0, PI / 2), cyl(.27, .27, .2, ROPE, -.35, .5, 0, 12, 0, 0, PI / 2));
+MAKE.pipe = () => group(cyl(.24, .24, 1.5, M.steel, -.2, .5, 0, 12, 0, 0, PI / 2), cyl(.24, .24, 1, M.steel, .45, .95, 0, 12), cyl(.25, .25, .3, mat('#2fa8ea'), .05, .5, 0, 12, 0, 0, PI / 2), ball(.34, M.steel, .45, .5), ring(.27, .05, M.iron, -.9, .5, 0, 0, PI / 2), ring(.27, .05, M.iron, .45, 1.4, 0, PI / 2), cyl(.27, .27, .2, ROPE, -.35, .5, 0, 12, 0, 0, PI / 2));
 export const beltPart = () => { const g = group(box(.12, .2, 2, wood(1), -.68, .5), box(.12, .2, 2, wood(3), .68, .5), box(1.18, .06, 2, M.dark, 0, .56)); for (const z of [-.7, 0, .7]) g.add(cyl(.07, .07, 1.5, M.iron, 0, .48, z, 7, 0, 0, PI / 2)); for (const s of [-1, 1]) g.add(box(.1, .45, .1, wood(1), s * .66, .22, 0)); return g; };
 MAKE.belt = () => group(beltPart(), at(arrow(M.yellow, .66), 0, .66, -.5, -PI / 2), at(crate(), 0, .6, .4));
 MAKE.hammer = () => at(group(shade(rod(V(0, 0, 0), V(0, 1.9, 0), .07, wood(2), 9), v => .9 + v.y * .1), wrap(.085, 0, .3, 0, .4), box(1, .4, .42, M.steel, 0, 1.78), box(.1, .46, .48, M.iron, .38, 1.78), box(.1, .46, .48, M.iron, -.38, 1.78)), 0, 0, 0, 0, 0, -.5);
@@ -82,7 +82,7 @@ MAKE.hammer = (f => () => group(f()))(MAKE.hammer);
 // Bewegung: o = Teil, t = Sekunden, in denen die Maschine läuft
 
 // ---------- Neue Maschinen für Strom, Kamele und Wasserverteilung
-const fur = mat('#d9a866'), fur2 = mat('#b98247'), furL = mat('#ecc98e'), cell = mat('#274a7c'), cellL = mat('#4d7fb8'), brass = mat('#dba544'), hoseM = mat('#4f9a5f'), cup = mat('#f3ead6'), bubble = mat('#dff8ff'), h2 = mat('#f5f1e4', 'rust');
+const fur = mat('#d9a866'), fur2 = mat('#b98247'), furL = mat('#ecc98e'), cell = mat('#274a7c'), cellL = mat('#4d7fb8'), brass = mat('#dba544'), hoseM = mat('#3b4b57'), cup = mat('#f3ead6'), bubble = mat('#dff8ff'), h2 = mat('#f5f1e4', 'rust');
 const insulator = (x, y, z) => group(cyl(.045, .055, .07, cup, x, y, z, 8), cyl(.03, .045, .06, cup, x, y + .06, z, 8));
 // Kiste mit Sicherungen: daran erkennt man alles, was mit Strom zu tun hat
 const fuse = (x, y, z, ry = 0) => at(group(box(.3, .36, .14, M.yellow), box(.22, .05, .02, M.dark, 0, .09, .075), cone(.07, .16, M.dark, .01, -.03, .075, 0, 0, .2, 3), cone(.07, .16, M.dark, -.01, -.1, .075, 0, 0, PI + .2, 3), ring(.03, .01, M.iron, 0, .19, 0)), x, y, z, 0, ry);
@@ -145,9 +145,6 @@ export const MOVE = {
   valve: { hand(o, t, b) { o.rotation.y = [0, -.5, -.15, PI][b?.f ?? 0]; } },
   electro: { b1(o, t) { o.position.y = .78 + (t * .35 % 1) * .06; o.rotation.y = t * 1.3; }, b2(o, t) { o.position.y = .78 + (t * .3 % 1) * .06; o.rotation.y = -t * 1.1; }, puff(o, t) { const k = t * .5 % 1; o.position.y = 2.3 + k * .7; o.scale.setScalar(.4 + k); } },
 };
-// Rohrstücke, eingefärbt nach dem Wasser darin
-export const hubPart = () => group(ball(.33, M.white), ring(.33, .05, M.zinc, 0, 0, 0, PI / 2));
-export const armPart = () => group(cyl(.22, .22, 1, M.white, 0, 0, 0, 10), cyl(.275, .275, .09, M.zinc, 0, .42, 0, 10), cyl(.275, .275, .09, M.zinc, 0, -.36, 0, 10), cyl(.245, .245, .16, ROPE, 0, .05, 0, 10));
 
 // ---------- Ausleerstation: offene Strandbude auf 6 x 6 m, von allen Seiten lesbar
 export function office() {

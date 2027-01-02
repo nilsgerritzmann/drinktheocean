@@ -13,6 +13,7 @@ Beim Anlegen einer Welt wählt man, für wie viele Leute sie gedacht ist. Davon 
 | `public/sim.js` | Spielregeln und alle Zahlen, gemeinsam für Server und Solo |
 | `public/stil.js` | Treibgut-Baukasten: Farben, Oberflächen, Bretter, Seile, Fässer |
 | `public/modelle.js` | Alle Modelle: Maschinen, Bude, Strohhalme, Eimer, Figur, Pflanzen, Fundsachen |
+| `public/ausbau.js` | Ausbaustufen 0 bis 10 an Maschinen, Rohren, Schläuchen und Kamelen, dazu die Großpumpe (`MAKE.big`) |
 | `public/natur.js` | Sand, Meer, Himmel, Wolken und Tageszeit |
 | `public/bild.js` | Nachbearbeitung: Leuchten, Sonnenstrahlen, Schatten in Ecken, Bewegungsunschärfe |
 | `public/kamera.js` | Kamerabewegung beim Laufen, Landen, Schwimmen |
