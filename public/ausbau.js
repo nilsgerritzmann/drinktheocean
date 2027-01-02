@@ -1,10 +1,10 @@
 // Ausbaustufen: jede Stufe (0 bis 10) sieht man an Maschinen, Rohren, Schläuchen und Kamelen. Die Großpumpe steht auch hier.
 // Ungerade Stufen bringen besseres Material, gerade Stufen ein neues Bauteil. Neue Maschine: unten in BY und ADD eintragen.
 import * as T from 'three';
-import { V, detail, mesh, bend, group, at, size, box, cyl, ball, cone, ring, rope, rod, turned, shade, planks, mat, M, WOODS, ROPE, wood } from './stil.js';
+import { V, detail, mesh, bend, group, at, size, box, cyl, ball, cone, ring, rope, rod, turned, shade, planks, mat, M, WOODS, ROPE, wood, shiny, LOW } from './stil.js';
 import { MAKE, MOVE, crate, beltPart, plateM } from './modelle.js';
 const PI = Math.PI, { sin, cos } = Math;
-const brass = mat('#e0aa3e'), gold = mat('#efb42e'), chrome = mat('#b7c7cd'), navy = mat('#34566b'), navyL = mat('#4b7288'), rubber = mat('#35434d'), glow = mat('#9ff4ff');
+const brass = shiny(mat('#e0aa3e'), 1, .26), gold = shiny(mat('#ffbe3a'), 1, .18), chrome = shiny(mat('#cfdde2'), 1, .14), navy = mat('#34566b'), navyL = mat('#4b7288'), rubber = mat('#35434d'), glow = mat('#9ff4ff');
 
 // Welche Verbesserung gehört zu welcher Maschine
 const BY = { pump: 'pump', dive: 'pump', big: 'pump', storm: 'power', fine: 'mach', wind: 'power', solar: 'power', battery: 'power', electro: 'power', filter: 'mach', desal: 'mach', fizz: 'mach', lemo: 'mach', bottle: 'mach', belt: 'mach', station: 'price', camel: 'camel' };
@@ -90,12 +90,23 @@ function big() {
   MOVE.big = { wheel(o, t) { o.rotation.z = a(t); }, beam(o, t) { o.rotation.z = s(t); }, rodL(o, t) { o.position.y = 4.1 - .86 * sin(s(t)); }, rodR(o, t) { const k = .34 * sin(a(t)); o.position.y = 4.1 + k * .74; o.rotation.z = Math.asin(.34 * cos(a(t)) / 2.85); } }; }
 
 // ---------- Rohre: Metall, das mit der Stufe dicker und edler wird. Nur das Schauglas zeigt, was durchfließt
-export const pipeR = lv => .16 + lv * .007;
-const pipeM = lv => lv > 9 ? gold : lv > 6 ? brass : lv > 3 ? M.copper : M.steel, ringM = lv => lv > 6 ? chrome : lv > 1 ? M.iron : M.rust;
-export const hubPart = lv => { const r = pipeR(lv); return group(ball(r * 1.28, pipeM(lv)), ring(r * 1.28, .035, ringM(lv), 0, 0, 0, PI / 2)); }; // Bogen oder Abzweig
-export const footPart = lv => { const w = lv > 4 ? M.iron : wood(1); return group(rod(V(-.24, 0, 0), V(-.1, .4, 0), .035, w, 5), rod(V(.24, 0, 0), V(.1, .4, 0), .035, w, 5), box(.36, .06, .12, w, 0, .25, 0)); };
-export const armPart = lv => { const r = pipeR(lv), f = (y, h = .06) => cyl(r + .055, r + .055, h, ringM(lv), 0, y, 0, 12), n = lv > 4 ? 2 : 1; return group(cyl(r, r, .8, pipeM(lv), 0, -.1, 0, 12), f(.3), ...Array.from({ length: n }, (_, i) => f(-.38 + i * .36, .045)), ...(lv < 2 ? [cyl(r + .025, r + .025, .14, ROPE, 0, .05, 0, 10)] : []), ...(detail.hi ? [0, 1, 2, 3].map(i => cyl(.016, .016, .24, ringM(lv), cos(i * PI / 2 + .78) * (r + .03), .41, sin(i * PI / 2 + .78) * (r + .03), 4)) : [])); };
-export const glassPart = lv => cyl(pipeR(lv) * .93, pipeR(lv) * .93, .24, mat('#ffffff'), 0, .4, 0, 12);
+export const pipeR = lv => .15 + lv * .006;
+const pipeM = lv => lv > 9 ? gold : lv > 6 ? brass : lv > 3 ? M.copper : M.steel, ringM = lv => lv > 6 ? chrome : lv > 1 ? M.iron : M.rust, clear = shiny(mat('#ffffff'), 0, .05);
+const collar = (r, y, h, m, n = 20) => cyl(r, r, h, m, 0, y, 0, n), bolts = (r, y, h, n = 6) => detail.hi ? Array.from({ length: n }, (_, i) => cyl(.018, .018, h, chrome, cos(i * PI * 2 / n) * r, y, sin(i * PI * 2 / n) * r, 6)) : [];
+// Knoten: Abzweig mit dicker Muffe. Gerade Strecken haben keinen, Ecken bekommen den Bogen
+export const hubPart = lv => { const r = pipeR(lv); return group(mesh(new T.SphereGeometry(r * 1.22, LOW ? 12 : 22, LOW ? 8 : 14), pipeM(lv)), cyl(r * .62, r * .62, r * .34, ringM(lv), 0, r * 1.2, 0, 16), cyl(r * .3, r * .3, r * .3, chrome, 0, r * 1.45, 0, 6)); };
+export const BEND = .46; // Bogen von -z nach +x
+export const bendPart = lv => { const r = pipeR(lv), a = [0, .25, .5, .75, 1].map(t => PI - t * PI / 2), f = [cyl(r + .022, r + .022, .07, ringM(lv), 0, 0, -BEND, 20, PI / 2), cyl(r + .022, r + .022, .07, ringM(lv), BEND, 0, 0, 20, 0, 0, PI / 2)]; return group(rope(a.map(t => V(BEND + cos(t) * BEND, 0, -BEND + sin(t) * BEND)), r, pipeM(lv), 14, 18), ...f); };
+// Sockel mit Schelle: liegt quer unter dem Rohr (Rohr läuft entlang z)
+export const footPart = lv => { const w = lv > 4 ? M.iron : wood(1), r = pipeR(lv), y = .45 - r; return group(box(.1, y, .12, w, -.14, y / 2, 0), box(.1, y, .12, w, .14, y / 2, 0), box(.52, .06, .2, w, 0, .03, 0), box(.44, .05, .14, w, 0, y - .02, 0), ring(r + .008, .02, ringM(lv), 0, .45, 0)); };
+// Ein Stück bis zur Feldgrenze (+y). Dort sitzt ein Flansch, der mit dem des Nachbarn verschraubt ist
+export const armPart = lv => { const r = pipeR(lv); return group(cyl(r, r, 1, pipeM(lv), 0, 0, 0, 20), collar(r + .05, .466, .045, ringM(lv)), collar(r + .018, .42, .06, pipeM(lv)), ...(lv < 2 ? [cyl(r + .018, r + .018, .12, ROPE, 0, .05, 0, 14)] : []), ...bolts(r + .03, .47, .085)); };
+// Anschluss: glattes Stück vom Flansch bis in die Maschine hinein, damit nie eine Lücke bleibt
+export const stubPart = lv => cyl(pipeR(lv) * .9, pipeR(lv) * .9, 1, pipeM(lv), 0, 0, 0, 20);
+// Schauglas in der Mitte gerader Strecken: die Flüssigkeit sieht man nur hier
+export const GLASS = .25;
+export const glassPart = lv => cyl(pipeR(lv) * .97, pipeR(lv) * .97, GLASS * 2, clear, 0, 0, 0, 20);
+export const cagePart = lv => { const r = pipeR(lv), c = z => cyl(r + .045, r + .045, .06, ringM(lv), 0, 0, z, 20, PI / 2); return group(c(-GLASS), c(GLASS), ...[0, 1, 2, 3].map(i => { const a = i * PI / 2 + PI / 4; return rod(V(cos(a) * (r + .03), sin(a) * (r + .03), -GLASS), V(cos(a) * (r + .03), sin(a) * (r + .03), GLASS), .014, chrome, 6); })); };
 export const beltLv = lv => { const g = beltPart(); refine(g, lv); if (lv >= 4) for (const k of [-1, 1]) g.add(box(.04, .05, 1.9, lv > 9 ? gold : lv > 6 ? brass : chrome, k * .5, .66, 0)); return g; };
 // Schlauch: dunkles Gummi, mit jeder Stufe dicker, dazu Schellen in der Farbe der Stufe
 export const hoseR = lv => 1 + lv * .07, hoseC = (lv, k) => k % 3 === 1 && lv ? lv > 9 ? '#ffc93a' : lv > 6 ? '#e0aa3e' : lv > 3 ? '#d08352' : '#a9b8ba' : '#3b4b57';

@@ -17,10 +17,13 @@ const atlas = canvas(1024, 1024, (g, w, h) => {
   clip(.69, .85, W => { for (let i = 0; i < 90; i++) { g.globalAlpha = .1 + rnd() * .15; g.fillStyle = rnd() < .5 ? '#fff' : '#456'; g.fillRect(rnd() * W, rnd() * h, 2 + rnd() * 50, 1 + rnd() * 3); } for (let i = 0; i < 40; i++) { const x = rnd() * W, y = rnd() * h; g.globalAlpha = .6; g.fillStyle = ['#b0673c', '#8f4f31', '#cf8a52'][i % 3]; g.beginPath(); g.ellipse(x, y, 3 + rnd() * 10, 4 + rnd() * 12, 0, 0, 7); g.fill(); g.globalAlpha = .25; g.fillRect(x - 1, y, 3, 20 + rnd() * 70); } g.globalAlpha = 1; });
   clip(.85, 1, W => { for (let y = 0; y < 32; y++) for (let x = 0; x < 5; x++) { g.fillStyle = (x + y) % 2 ? '#d8b878' : '#fff3d2'; g.fillRect(x * W / 5 + 1, y * 32 + 2, W / 5 - 2, 28); } });
 }); atlas.wrapT = T.RepeatWrapping;
+// Metall spiegelt den Himmel, Lack glänzt: jedes Teil bringt Metallanteil und Rauheit als Eckenwert mit (shine). Rost und Kratzer aus dem Bild bleiben matt
+const gloss = s => { s.vertexShader = 'attribute vec2 shine;varying vec2 vShine;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvShine=shine;'); s.fragmentShader = 'varying vec2 vShine;float worn;\n' + s.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\nworn=dot(sampledDiffuseColor.rgb,vec3(.33));').replace('#include <metalnessmap_fragment>', 'float clean=smoothstep(.55,.95,worn);float metalnessFactor=vShine.x*clean;if(vShine.y>0.)roughnessFactor=mix(.8,vShine.y,clean);'); };
 const surface = o => LOW ? new T.MeshLambertMaterial(o) : new T.MeshStandardMaterial({ roughness: .78, ...o });
 export const WIND = { value: 0 }; // Sekunden, bewegt Blätter und Wasser
 const grain = LOW ? {} : { bumpMap: atlas, bumpScale: 1.6 };
-export const PAINT = surface({ vertexColors: true, map: atlas, ...grain }), GLOW = surface({ vertexColors: true, map: atlas, emissive: '#5fe8ff', emissiveIntensity: .35 });
+export const PAINT = surface({ vertexColors: true, map: atlas, ...grain }); if (!LOW) PAINT.onBeforeCompile = gloss;
+export const GLOW = surface({ vertexColors: true, map: atlas, emissive: '#5fe8ff', emissiveIntensity: .35 });
 export const LEAFY = surface({ vertexColors: true, map: atlas }); // wie PAINT, wiegt sich im Wind: Stamm biegt sich, Blätter zittern
 LEAFY.onBeforeCompile = s => { s.uniforms.wind = WIND; s.vertexShader = 'uniform float wind;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
 #ifdef USE_INSTANCING
@@ -32,7 +35,9 @@ export const WARM = new T.MeshBasicMaterial({ color: new T.Color('#ffdf9c').mult
 export const mat = (c, k = '', o = {}) => { const m = surface({ color: c, ...o }); m.userData.k = k; return m; };
 export const WOODS = ['#c99a69', '#b07f53', '#dcb78a', '#8f6340', '#bfae97'].map(c => mat(c, 'wood')), ROPE = mat('#e8cf98', 'rope');
 export const wood = k => WOODS[((k % 5) + 5) % 5];
-export const M = { coral: mat('#e0543f'), red: mat('#d9644b', 'wood'), white: mat('#fff6e6'), cream: mat('#f0e0b8', 'wood'), ink: mat('#4a5254'), dark: mat('#38322e'), iron: mat('#6b7577', 'rust'), blue: mat('#4492c4', 'rust'), teal: mat('#4fb3a8', 'wood'), tealP: mat('#3f9f9a'), yellow: mat('#f2b93b'), rustY: mat('#eab04a', 'rust'), rust: mat('#b9774e', 'rust'), zinc: mat('#b4c4c4', 'rust'), wood: WOODS[1], leaf: mat('#5f9a45'), leaf2: mat('#8fbf52'), turf: mat('#8fae4f'), glass: mat('#cfeee6', '', { transparent: true, opacity: .5 }), steel: mat('#a9b8ba', 'rust'), copper: mat('#d08352', 'rust'), pink: mat('#ef8fa2'), bone: mat('#f3e6c8'), rock: mat('#a59c90'), orange: mat('#f2913a'), glow1: mat('#8ff7ff'), glow2: mat('#ffb3f4'), water: mat('#43bcd2'), skin: mat('#e2a273'), skin2: mat('#d08a62'), lip: mat('#c4685a'), hair: mat('#6b4023'), straw: mat('#f0d493', 'weave'), thatch: mat('#d9b566'), cargo: mat('#cfae7c'), cork: mat('#d0a26c') };
+export const M = { coral: mat('#e0543f'), red: mat('#d9644b', 'wood'), white: mat('#fff6e6'), cream: mat('#f0e0b8', 'wood'), ink: mat('#4a5254'), dark: mat('#38322e'), iron: mat('#6b7577', 'rust'), blue: mat('#4492c4', 'rust'), teal: mat('#4fb3a8', 'wood'), tealP: mat('#3f9f9a'), yellow: mat('#f2b93b'), rustY: mat('#eab04a', 'rust'), rust: mat('#b9774e', 'rust'), zinc: mat('#b4c4c4', 'rust'), wood: WOODS[1], leaf: mat('#4f8a45'), leaf2: mat('#86ad4c'), turf: mat('#8fae4f'), glass: mat('#cfeee6', '', { transparent: true, opacity: .5 }), steel: mat('#a9b8ba', 'rust'), copper: mat('#d08352', 'rust'), pink: mat('#ef8fa2'), bone: mat('#f3e6c8'), rock: mat('#a59c90'), orange: mat('#f2913a'), glow1: mat('#8ff7ff'), glow2: mat('#ffb3f4'), water: mat('#43bcd2'), skin: mat('#e2a273'), skin2: mat('#d08a62'), lip: mat('#c4685a'), hair: mat('#6b4023'), straw: mat('#f0d493', 'weave'), thatch: mat('#d9b566'), cargo: mat('#cfae7c'), cork: mat('#d0a26c') };
+export const shiny = (m, metal, rough) => { m.userData.shine = [metal, rough]; return m; };
+for (const [k, a, b] of [['steel', .95, .3], ['zinc', .9, .38], ['copper', 1, .27], ['iron', .75, .45], ['rust', .25, .5], ['rustY', 0, .38], ['blue', 0, .34], ['coral', 0, .4], ['red', 0, .5], ['yellow', 0, .36], ['ink', .5, .45], ['water', 0, .06]]) shiny(M[k], a, b);
 
 // ---------- Teile
 export const group = (...a) => { const g = new T.Group(); if (a.length) g.add(...a); return g; };
@@ -68,14 +73,14 @@ export const pail = (m, r = .5, h = .8) => group(cyl(r, r * .72, h, m, 0, h / 2,
 
 // Fasst alle festen Teile einer Gruppe zu einem Netz mit der gemeinsamen Oberfläche zusammen. Bewegliche Teile stehen in userData und bleiben eigene Gruppen.
 export function bake(g) {
-  g.updateMatrixWorld(true); const inv = g.matrixWorld.clone().invert(), P = [], Q = [], C = [], U = [], gone = [], mv = Object.values(g.userData);
+  g.updateMatrixWorld(true); const inv = g.matrixWorld.clone().invert(), P = [], Q = [], C = [], U = [], H = [], gone = [], mv = Object.values(g.userData);
   (function walk(o) { if (mv.includes(o)) return; if (o.isMesh && o.material.userData.k !== undefined && !o.material.transparent && !o.material.map) {
     const q = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone(); q.applyMatrix4(inv.clone().multiply(o.matrixWorld)); const n = q.attributes.position.count, N = q.attributes.normal.array, c = o.material.color, a = q.attributes.color?.array, uv = q.attributes.uv?.array, s = STRIP[o.material.userData.k], isRope = o.material.userData.k === 'rope';
-    for (let i = 0; i < n; i++) { const k = .95 + .13 * N[i * 3 + 1]; C.push(c.r * k * (a ? a[i * 3] : 1), c.g * k * (a ? a[i * 3 + 1] : 1), c.b * k * (a ? a[i * 3 + 2] : 1)); if (!s || !uv) U.push(.5, .5); else { const x = uv[i * 2], y = uv[i * 2 + 1]; if (isRope) U.push(s[0] + Math.min(1, Math.abs(y)) * (s[1] - s[0]), x * 1.5); else U.push(s[0] + Math.min(1, Math.abs(x)) * (s[1] - s[0]), y * ({ weave: .5, rust: .3 }[o.material.userData.k] || 1)); } }
+    const sh = o.material.userData.shine || [0, 0]; for (let i = 0; i < n; i++) { H.push(sh[0], sh[1]); const k = .95 + .13 * N[i * 3 + 1]; C.push(c.r * k * (a ? a[i * 3] : 1), c.g * k * (a ? a[i * 3 + 1] : 1), c.b * k * (a ? a[i * 3 + 2] : 1)); if (!s || !uv) U.push(.5, .5); else { const x = uv[i * 2], y = uv[i * 2 + 1]; if (isRope) U.push(s[0] + Math.min(1, Math.abs(y)) * (s[1] - s[0]), x * 1.5); else U.push(s[0] + Math.min(1, Math.abs(x)) * (s[1] - s[0]), y * ({ weave: .5, rust: .3 }[o.material.userData.k] || 1)); } }
     P.push(q.attributes.position.array); Q.push(N); gone.push(o); }
     for (const c of o.children) walk(c); })(g);
   for (const o of gone) { o.geometry.dispose(); o.removeFromParent(); } const join = a => { const r = new Float32Array(a.reduce((n, x) => n + x.length, 0)); let i = 0; for (const x of a) { r.set(x, i); i += x.length; } return r; };
-  const q = new T.BufferGeometry(); q.setAttribute('position', new T.BufferAttribute(join(P), 3)); q.setAttribute('normal', new T.BufferAttribute(join(Q), 3)); q.setAttribute('color', new T.BufferAttribute(new Float32Array(C), 3)); q.setAttribute('uv', new T.BufferAttribute(new Float32Array(U), 2));
+  const q = new T.BufferGeometry(); q.setAttribute('position', new T.BufferAttribute(join(P), 3)); q.setAttribute('normal', new T.BufferAttribute(join(Q), 3)); q.setAttribute('color', new T.BufferAttribute(new Float32Array(C), 3)); q.setAttribute('uv', new T.BufferAttribute(new Float32Array(U), 2)); q.setAttribute('shine', new T.BufferAttribute(new Float32Array(H), 2));
   const m = new T.Mesh(q, PAINT); m.castShadow = m.receiveShadow = true; g.add(m); return g;
 }
 export const geoOf = o => bake(o).children.find(c => c.material === PAINT).geometry;
