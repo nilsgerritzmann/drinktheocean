@@ -257,7 +257,7 @@ const gear = g => {
   G = g;
 };
 const handle = m => {
-  if (m.k === 'hi') { me = m.id; S = m.s; G = m.g; if (buildPlanet(S.crew, S.size) || first) { LEVEL = S.level; home(); } first = false; drawLayout(m.l); hud(); if (m.away) toast(`Während du weg warst: ${fmt(m.away.litres)} Liter weg, ${euro(m.away.money)} verdient`, 0, 9000); }
+  if (m.k === 'hi') { me = m.id; S = m.s; G = m.g; if (buildPlanet(S.crew, S.size) || first) { LEVEL = S.level; home(); } first = false; drawLayout(m.l); hud(); }
   else if (m.k === 's') { S = m.s; if (m.p) syncPeers(m.p); }
   else if (m.k === 'g') gear(m.g);
   else if (m.k === 'l') { const n = layout.size; drawLayout(m.l); if (layout.size > n && performance.now() - placedAt < 1500) play('build', { vary: .1 }); }
@@ -285,8 +285,8 @@ function startSolo(fresh) {
   w.players.set('ich', {}); w.solve(); let v = w.version;
   send = m => { const e = w.act('ich', m, 'Du'); if (e) handle({ k: 'no', t: e }); };
   const mine = () => ({ ...w.me('ich'), sk: { ...w.me('ich').sk }, inv: { ...w.me('ich').inv } });
-  solo = { w, last: performance.now(), step() { const n = performance.now(), dt = (n - this.last) / 1000; if (dt < .1) return; this.last = n; if (dt > 5) { w.last = Date.now() - dt * 1000; w.catchUp(Date.now()); } else w.tick(dt); if (w.dirty) w.solve(); if (w.version !== v) { v = w.version; handle({ k: 'l', l: w.layout() }); } if (w.events.length) handle({ k: 'e', e: w.events.splice(0) }); handle({ k: 'g', g: mine() }); handle({ k: 's', s: w.state() }); } };
-  handle({ k: 'hi', id: 0, g: mine(), s: w.state(), l: w.layout(), away: w.away });
+  solo = { w, last: performance.now(), step() { const n = performance.now(), dt = (n - this.last) / 1000; if (dt < .1) return; this.last = n; if (dt < 90) for (let r = dt; r > 0; r -= 1) w.tick(Math.min(1, r)); /* Tab im Hintergrund läuft nur ab und zu. War der Rechner aus, steht die Welt still */ if (w.dirty) w.solve(); if (w.version !== v) { v = w.version; handle({ k: 'l', l: w.layout() }); } if (w.events.length) handle({ k: 'e', e: w.events.splice(0) }); handle({ k: 'g', g: mine() }); handle({ k: 's', s: w.state() }); } };
+  handle({ k: 'hi', id: 0, g: mine(), s: w.state(), l: w.layout()});
 }
 const saveSolo = () => solo && mem.set('ozean-solo-3', JSON.stringify(solo.w.save()));
 setInterval(saveSolo, 5000); addEventListener('pagehide', saveSolo);

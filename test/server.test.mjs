@@ -26,3 +26,9 @@ test('Welt aus Version 3 läuft weiter: Geld, Maschinen und Wasserstand bleiben'
   fs.writeFileSync(path.join(dir, 'weltaus3.json'), JSON.stringify(alt)); let s = await up(); const a = await join(s.port, 'weltaus3', 7, 'Ben'); assert.ok(a.hi.s.money >= 1234); assert.equal(a.hi.l.length, 1); assert.equal(a.hi.l[0][1], 'pump'); assert.notEqual(a.hi.l[0][5], 'nopower'); assert.equal(a.hi.g.straw, 2); assert.equal(a.hi.g.inv.pipe, undefined); assert.ok(a.hi.s.share > .01); const share = a.hi.s.share; await sleep(300); await s.stop();
   assert.ok(!fs.existsSync(path.join(dir, 'weltaus3.alt'))); assert.equal(JSON.parse(fs.readFileSync(path.join(dir, 'weltaus3.json'))).v, 5); s = await up(); const c = await join(s.port, 'weltaus3', 7, 'Ben'); assert.equal(c.hi.l.length, 1); assert.ok(Math.abs(c.hi.s.share - share) < .002, 'Wasserstand bleibt'); c.ws.close(); await s.stop();
 });
+test('Ist niemand da, steht die Welt still: kein Geld, kein Wasser, keine Uhr', async () => {
+  const g = globe(2); let land = 0; while (!(g.H[land] > 0 && g.dist(land, g.OFFICE) < 8 && !g.isOffice(land)) && land < g.CELLS) land++;
+  const { World } = await import('../public/sim.js'), w = new World(null, Date.now(), 2); w.b.set(land, { t: 'camel', d: 0 }); w.money = 500; w.time = 300; fs.writeFileSync(path.join(dir, 'ruhewelt.json'), JSON.stringify({ ...w.save(), last: Date.now() - 864e5 }));
+  const s = await up(), a = await join(s.port, 'ruhewelt', 1, 'Ben'); assert.ok(Math.abs(a.hi.s.money - 500) < 2, 'ein Tag Pause bringt nichts'); await sleep(1500); const mit = a.s.s; assert.ok(mit.money > 500, 'mit Spieler läuft sie'); a.ws.close(); await sleep(2500);
+  const b = await join(s.port, 'ruhewelt', 2, 'Anna'); assert.ok(b.hi.s.money - mit.money < .5 * 2); assert.ok(b.hi.s.time - mit.time < .6, 'Uhr stand'); assert.ok(b.hi.s.cash > 0); b.ws.close(); await s.stop();
+});

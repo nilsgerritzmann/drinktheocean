@@ -112,7 +112,7 @@ export const GOALS = [
 export class World {
   constructor(save, now = Date.now(), crew = 1) {
     this.crew = save?.crew || Math.max(1, Math.min(MAX_CREW, Math.round(crew) || 1)); this.size = save ? save.size || 1 : SIZE; this.g = globe(this.crew, this.size); this.all = save?.v === 5 ? save.all : total(this.crew);
-    Object.assign(this, { money: 0, earned: 0, time: 0, drained: 0, done: false, last: now, away: null, up: Object.fromEntries(Object.keys(UP).map(k => [k, 0])), gear: {}, team: { straw: 0, mouth: 0, pail: 0, sk: {} } });
+    Object.assign(this, { money: 0, earned: 0, time: 0, drained: 0, done: false, last: now, up: Object.fromEntries(Object.keys(UP).map(k => [k, 0])), gear: {}, team: { straw: 0, mouth: 0, pail: 0, sk: {} } });
     this.b = new Map(); this.players = new Map(); this.dirty = true; this.version = 0; this.events = []; this.flow = { litres: 0, cash: 0, gen: 0, draw: 0, need: 0, salt: 0 }; this.grids = []; this.wired = false; this.until = Infinity; this.step = 6;
     if (save) {
       for (const k of ['money', 'earned', 'time', 'drained', 'done', 'last']) this[k] = save[k];
@@ -126,7 +126,7 @@ export class World {
       for (const [i, t, d, x] of save.b) if (BUILD[t]) this.b.set(i, { t, d, ...x });
       if (save.v === 3) for (const b of this.b.values()) if (BUILD[b.t].kw) b.free = 1; // Maschinen aus Version 3 laufen ohne Strom weiter
     }
-    this.sink(0); this.goal = save?.goal || 0; if (save && save.goal == null) { this.solve(); while (GOALS[this.goal]?.get(this) >= GOALS[this.goal].n) this.goal++; } if (save) this.catchUp(now);
+    this.sink(0); this.goal = save?.goal || 0; if (save && save.goal == null) { this.solve(); while (GOALS[this.goal]?.get(this) >= GOALS[this.goal].n) this.goal++; }
   }
   have(t) { let n = 0; for (const b of this.b.values()) if (b.t === t) n++; return n; }
   get left() { return this.all - this.drained; }
@@ -302,14 +302,7 @@ export class World {
     }
     return cash;
   }
-  // Niemand da: Die Anlage läuft weiter, bis ihre Pumpen trockenfallen
-  catchUp(now) {
-    const sec = (now - this.last) / 1000; this.last = now; if (!(sec > 5)) return;
-    const m = this.money, l = this.left; let rest = sec; this.step = Math.max(6, sec / 1500); this.dirty = true;
-    while (rest > 0 && !this.done) { const dt = Math.min(rest, Math.max(1, sec / 400)), players = this.players; this.players = new Map(); this.tick(dt); this.players = players; rest -= dt; }
-    this.step = 6; this.dirty = true;
-    this.events = []; if (sec > 60 && this.left < l) this.away = { sec: Math.round(sec), money: this.money - m, litres: l - this.left };
-  }
+  // Niemand da: Die Welt steht still. Nachgerechnet wird nichts, auch der Tag geht nicht weiter
 
   // ---------- Aktionen. Eingaben gelten als nicht vertrauenswürdig.
   act(pid, m, who = '') {

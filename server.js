@@ -58,10 +58,10 @@ wss.on('connection', ws => {
       for (const [o, p] of room.c) if (p.pid === m.pid) { send(o, { k: 'bye', t: 'Du spielst in einem anderen Fenster weiter.' }); room.c.delete(o); o.close(); }
       if (room.c.size >= MAX_PLAYERS) { send(ws, { k: 'bye', t: 'Diese Welt ist voll (16 Spieler).' }); ws.close(); room = null; return; }
       id = m.w; me = { id: nextId++, pid: m.pid, name: String(m.name ?? '').replace(/[\p{C}]/gu, '').trim().slice(0, 16) || 'Gast' };
-      if (!room.c.size) { room.w.catchUp(Date.now()); room.last = Date.now(); }
+      if (!room.c.size) { room.last = Date.now(); }
       room.w.players.set(me.pid, {}); room.c.set(ws, me);
       if (room.w.dirty) room.w.solve();
-      send(ws, { k: 'hi', id: me.id, g: room.w.me(me.pid), s: room.w.state(), l: room.w.layout(), away: room.w.away }); room.w.away = null;
+      send(ws, { k: 'hi', id: me.id, g: room.w.me(me.pid), s: room.w.state(), l: room.w.layout() });
       toAll(room, { k: 'e', e: [{ k: 'join', who: me.name }] });
       return;
     }
@@ -72,7 +72,7 @@ wss.on('connection', ws => {
     if (!room || room.c.get(ws) !== me) return;
     room.c.delete(ws);
     if (![...room.c.values()].some(p => p.pid === me.pid)) room.w.players.delete(me.pid);
-    if (!room.c.size) { room.w.last = Date.now(); store(id, room); rooms.delete(id); } // pausiert: wird beim nächsten Besuch nachgerechnet
+    if (!room.c.size) { room.w.last = Date.now(); store(id, room); rooms.delete(id); } // niemand mehr da: die Welt steht still, bis wieder jemand kommt
   });
 });
 let n = 0;

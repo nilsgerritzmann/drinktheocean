@@ -55,8 +55,8 @@ test('Upgrades gelten für alle, alte Welten behalten die höchste Stufe, Kosten
   for (const p of ['a', 'b', 'neu']) { assert.equal(w.me(p).straw, 2); assert.deepEqual({ ...w.me(p).sk }, { size: 3, suck: 2 }); } assert.equal(w.me('b').inv.pole, 1);
   w.act('a', { a: 'skill', id: 'speed' }); assert.equal(w.money, 1e4 - 2 * SKILL.speed.base); assert.equal(w.me('neu').sk.speed, 1); w.money = 1e7; w.act('a', { a: 'skill', id: 'speed', n: 10 }); assert.equal(w.me('b').sk.speed, 10); assert.equal(JSON.parse(JSON.stringify(w.me('b'))).straw, 2); const v = new World(JSON.parse(JSON.stringify(w.save(0))), 0); assert.equal(v.me('x').sk.speed, 10);
 });
-test('Speichern, Laden, Weiterlaufen ohne Spieler', () => {
-  const w = rich(); line(w, ['pump']); w.me('p').sk.size = 4; w.tick(1); const s = JSON.parse(JSON.stringify(w.save(1000))), v = new World(s, 1000 + 3600e3); near(v.away.litres, PUMP * 3600); near(v.money - w.money, PUMP * 3600); assert.equal(v.me('p').sk.size, 4); assert.equal(v.me('p').inv.pole, 999); near(v.share, w.share); assert.equal(new World(new World(null, 0, 5).save(0), 0, 1).crew, 5);
+test('Speichern, Laden, und ohne Spieler still stehen', () => {
+  const w = rich(); line(w, ['pump']); w.me('p').sk.size = 4; w.tick(1); const s = JSON.parse(JSON.stringify(w.save(1000))), v = new World(s, 1000 + 3600e3); near(v.money, w.money); near(v.time, w.time); near(v.left, w.left); assert.equal(v.me('p').sk.size, 4); assert.equal(v.me('p').inv.pole, 999); near(v.share, w.share); assert.equal(new World(new World(null, 0, 5).save(0), 0, 1).crew, 5);
 });
 test('Starke Pumpen mit langen Schläuchen leeren den Rest, dann ist Schluss', () => { const w = rich(); w.up.hose = 300; w.up.pump = L5(120); w.up.pipe = 14.1; line(w, ['pump']); let n = 0; while (!w.done && n++ < 20000) w.tick(20); assert.ok(w.done); assert.equal(w.left, 0); assert.equal(w.level, -DEPTH); });
 test('Strom: ohne Mast steht die Pumpe, mit Mast läuft sie, bei Mangel alle gleich langsam', () => {
