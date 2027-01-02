@@ -19,10 +19,10 @@ function refine(g, lv) {
 }
 // Bauteile
 const motor = (x, y, z, s = 1, ry = 0) => at(size(group(cyl(.17, .17, .42, M.blue, 0, .22, 0, 12, PI / 2), ...[-.12, -.04, .04, .12].map(k => cyl(.195, .195, .025, M.blue, 0, .22, k, 12, PI / 2)), cyl(.1, .17, .07, M.dark, 0, .22, -.24, 12, PI / 2), cyl(.035, .035, .2, chrome, 0, .22, .28, 7, PI / 2), box(.14, .1, .16, M.yellow, 0, .43, 0), box(.36, .06, .36, M.dark, 0, .03, 0)), s), x, y, z, 0, ry);
-const tank = (x, y, z, r = .13, h = .9, m = M.red) => at(group(shade(turned([[0, 0], [r * .9, 0], [r, .06], [r, h - r], [r * .7, h - r * .3], [r * .25, h], [0, h]], m, 0, 0, 0, 12), v => .8 + v.y * .25), ring(r * 1.03, .018, chrome, 0, h * .25, 0, PI / 2), ring(r * 1.03, .018, chrome, 0, h * .65, 0, PI / 2), cyl(.03, .03, .1, chrome, 0, h + .04, 0, 6), cyl(.06, .06, .025, M.yellow, 0, h + .1, 0, 8)), x, y, z);
+export const tank = (x, y, z, r = .13, h = .9, m = M.red) => at(group(shade(turned([[0, 0], [r * .9, 0], [r, .06], [r, h - r], [r * .7, h - r * .3], [r * .25, h], [0, h]], m, 0, 0, 0, 12), v => .8 + v.y * .25), ring(r * 1.03, .018, chrome, 0, h * .25, 0, PI / 2), ring(r * 1.03, .018, chrome, 0, h * .65, 0, PI / 2), cyl(.03, .03, .1, chrome, 0, h + .04, 0, 6), cyl(.06, .06, .025, M.yellow, 0, h + .1, 0, 8)), x, y, z);
 const stack = (x, y, z, h = .8, r = .09) => at(group(cyl(r, r * 1.15, h, chrome, 0, h / 2, 0, 10), ring(r * 1.15, .022, M.red, 0, h * .7, 0, PI / 2), cyl(r * 1.35, r, .1, M.dark, 0, h, 0, 10), cone(r * 1.7, .12, M.red, 0, h + .17, 0, 0, 0, 0, 10)), x, y, z);
 const lamps = (x, y, z, w, n = 5, ry = 0) => at(group(box(w, .08, .06, navy), ...Array.from({ length: n }, (_, i) => ball(.05, glow, (i / (n - 1) - .5) * w * .88, 0, .04))), x, y, z, 0, ry);
-const coin = (r, x, y, z, rx = PI / 2) => at(group(cyl(r, r, r * .2, gold, 0, 0, 0, 20), ring(r * .9, r * .07, brass, 0, r * .1, 0, PI / 2), box(r * .2, r * .24, r * .9, brass)), x, y, z, rx);
+export const coin = (r, x, y, z, rx = PI / 2) => at(group(cyl(r, r, r * .2, gold, 0, 0, 0, 20), ring(r * .9, r * .07, brass, 0, r * .1, 0, PI / 2), box(r * .2, r * .24, r * .9, brass)), x, y, z, rx);
 const pipe = (pts, r = .05, m = chrome) => rope(pts.map(p => V(...p)), r, m, 12, 8);
 // Je Maschine fünf Bauteile für die Stufen 2, 4, 6, 8 und 10
 const ADD = {
