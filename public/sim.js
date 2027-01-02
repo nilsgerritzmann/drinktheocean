@@ -41,7 +41,7 @@ export const BUILD = {
   tower:   { name: 'Wasserturm', cost: 2000, grow: 1.15, at: 7, rate: 12, pack: 1, hold: 3000, info: 'Sammelt bis zu 3.000 Liter und lässt sie ohne Strom ablaufen' },
   dive:    { name: 'Tauchpumpe', cost: 9000, grow: 1.2, at: 9.5, rate: 2, pack: 1, kw: 4, info: 'Starke Pumpe mit doppelt so langem Schlauch. Braucht viel Strom' },
   desal:   { name: 'Entsalzer', cost: 3500, grow: 1.15, at: 7.8, rate: 2.5, pack: 1, kw: 2, from: 1.2, value: 1.5, salt: .15, info: 'Macht gefiltertes Wasser 1,50 € wert. Das Salz bringt 0,15 € pro Liter extra' },
-  mega:    { name: 'Großpumpe', cost: 120000, grow: 1.11, at: 20, rate: 20, pack: 1, kw: 25, info: 'Riesig und teuer. Saugt so viel wie 40 kleine Pumpen und frisst sehr viel Strom' },
+  big:    { name: 'Großpumpe', cost: 120000, grow: 1.11, at: 20, rate: 20, pack: 1, kw: 25, info: 'Riesig und teuer. Saugt so viel wie 40 kleine Pumpen und frisst sehr viel Strom' },
   fizz:    { name: 'Sprudler', cost: 12000, grow: 1.15, at: 12.5, rate: 4, pack: 1, kw: 2, from: 1.5, value: 1.8, info: 'Macht entsalztes Wasser 1,80 € wert' },
   lemo:    { name: 'Limo-Mixer', cost: 30000, grow: 1.15, at: 16, rate: 5, pack: 1, kw: 3, from: 1.8, value: 2.2, info: 'Macht Sprudel 2,20 € wert' },
   bottle:  { name: 'Abfüller', cost: 80000, grow: 1.15, at: 25, rate: 6, pack: 1, kw: 4, times: 3 / 2.2, info: 'Limo in Flaschen ist 3 € wert' },
@@ -69,7 +69,7 @@ export const HOSE_UP = 6, mulOf = (k, n) => k === 'price' ? 1 + .2 * n : UP[k].f
 // Bis Version 4 gab es viele kleine Stufen. So viele neue Stufen wirken mindestens genauso stark
 const LESS = { size: .268, suck: .268, air: .268, speed: .5, carry: .5, price: .25, pump: .268, power: .268, mach: .268, hose: .34, pipe: .236, camel: .634, hump: .634 }, less = (k, n) => Math.max(0, Math.min(10, Math.ceil((n | 0) * LESS[k] - .02)));
 export const ZONES = [[0, 'Startinsel'], [5, 'Sandbänke'], [15, 'Korallenriff'], [30, 'Schiffswracks'], [50, 'Versunkene Stadt'], [75, 'Tiefsee'], [95, 'Tiefster Graben']];
-export const PUMPS = { pump: 1, dive: 2, mega: 2 }; // so viel mal so weit wie der Schlauch reichen sie
+export const PUMPS = { pump: 1, dive: 2, big: 2 }; // so viel mal so weit wie der Schlauch reichen sie
 export const PIPE_CAP = 8, BELT_CAP = 40, HOSE = 14;
 
 // ---------- Ozean: ein einziger Wasserstand. Je mehr Leute, desto mehr Wasser. Eingestellt mit test/bot.mjs auf rund 10 Stunden

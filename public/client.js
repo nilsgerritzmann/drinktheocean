@@ -130,7 +130,7 @@ function buildPlanet(crew, size) {
 
 // ---------- Gebäude
 const waterColor = v => v <= 0 ? '#e8eef0' : v < 1.1 ? '#5f9a72' : v < 1.35 ? '#2fa8ea' : v < 1.65 ? '#9fe6ff' : v < 2 ? '#d8f6ff' : v < 2.6 ? '#ff9a3c' : '#ffd84d'; // trüb, gefiltert, entsalzt, Sprudel, Limo, Flasche
-const { MAKE, MOVE, arrow, strawModel, pailModel } = Mo; MOVE.mega ||= MOVE.dive; MAKE.mega ||= () => { const g = MAKE.dive(); g.children.forEach(o => { o.scale.multiplyScalar(1.5); o.position.multiplyScalar(1.5); }); return g; };
+const { MAKE, MOVE, arrow, strawModel, pailModel } = Mo;
 
 // Bildchen fürs Inventar: die echten Modelle, einmal fotografiert
 const ICON = {};
@@ -286,7 +286,7 @@ function ambience() { // Meer und Pumpen: je näher, desto lauter
 
 
 // ---------- Oberfläche
-const SLOTS = ['straw', 'pail', ...Object.keys(BUILD), 'hammer'], NAMES = { straw: 'Strohhalm', pail: 'Eimer', hammer: 'Abbauen' }, NO_TURN = ['pipe', 'pump', 'dive', 'mega', 'station', 'camel', 'wind', 'pole', 'battery', 'electro']; let slot = 0, rot = 0; const cells = [];
+const SLOTS = ['straw', 'pail', ...Object.keys(BUILD), 'hammer'], NAMES = { straw: 'Strohhalm', pail: 'Eimer', hammer: 'Abbauen' }, NO_TURN = ['pipe', 'pump', 'dive', 'big', 'station', 'camel', 'wind', 'pole', 'battery', 'electro']; let slot = 0, rot = 0; const cells = [];
 const bar = () => SLOTS.map((k, i) => i).filter(i => i === 0 || i === slot || has(SLOTS[i])); // nur was man dabei hat, Tasten 1 bis 0 der Reihe nach
 SLOTS.forEach((k, i) => { const d = el('div', 'slot'), im = el('img'); im.alt = ''; d.append(el('i'), im, el('b'), el('span'), el('u')); d.onclick = () => pickSlot(i); $('bar').append(d); cells.push(d); });
 const partCost = k => Math.round(BUILD[k].cost * BUILD[k].grow ** (BUILD[k].grow > 1 ? S.n[k] : 0));
