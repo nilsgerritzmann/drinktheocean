@@ -3,9 +3,9 @@
 const AX = [[[1, 0, 0], [0, 0, -1], [0, -1, 0]], [[-1, 0, 0], [0, 0, 1], [0, -1, 0]], [[0, 1, 0], [1, 0, 0], [0, 0, 1]], [[0, -1, 0], [1, 0, 0], [0, 0, -1]], [[0, 0, 1], [1, 0, 0], [0, -1, 0]], [[0, 0, -1], [-1, 0, 0], [0, -1, 0]]]; // Mitte, u, v
 export const dirAt = (f, a, b) => { const [n, u, v] = AX[f], p = Math.tan(a * Math.PI / 4), q = Math.tan(b * Math.PI / 4), x = n[0] + u[0] * p + v[0] * q, y = n[1] + u[1] * p + v[1] * q, z = n[2] + u[2] * p + v[2] * q, l = Math.hypot(x, y, z); return [x / l, y / l, z / l]; };
 export const LAND = .5, DEPTH = 24, MAX_CREW = 16;
-export const sizeOf = crew => 2 * Math.round(50 * Math.max(1, Math.min(MAX_CREW, crew)) ** .15);
+export const SIZE = 2, sizeOf = (crew, size = SIZE) => 2 * Math.round((size > 1 ? 65 : 50) * /* Größe 1: Welten bis Version 4 */ Math.max(1, Math.min(MAX_CREW, crew)) ** .15);
 const made = new Map();
-export function globe(crew) { const M = sizeOf(crew); let g = made.get(M); if (!g) made.set(M, g = make(M)); return g; }
+export function globe(crew, size) { const M = sizeOf(crew, size); let g = made.get(M); if (!g) made.set(M, g = make(M)); return g; }
 function make(M) {
   const R = M * 76 / 60, CELLS = 6 * M * M, at = (f, u, v) => (f * M + v) * M + u;
   const L = [0, 0, 0], locate = (x, y, z) => { // Seite des Würfels und Stelle darauf, in Feldern. Liefert immer dasselbe Array

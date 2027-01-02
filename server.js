@@ -13,7 +13,7 @@ const server = http.createServer((q, r) => {
   if (p === '/health') { r.end('ok'); return; }
   if (p === '/welt') { // Startbild fragt: Gibt es diese Welt schon, und für wie viele Leute?
     const id = new URL(q.url, 'http://x').searchParams.get('w') || ''; let w = null; if (/^[a-z0-9]{6,24}$/.test(id)) { w = rooms.get(id)?.w; if (!w) try { const s = load(id); if (s) w = new World({ ...s, last: Date.now() }); } catch {} }
-    r.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end(JSON.stringify(w ? { crew: w.crew, share: w.share } : null)); return;
+    r.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end(JSON.stringify(w ? { crew: w.crew, share: w.share, size: w.size } : null)); return;
   }
   const f = path.join(ROOT, p === '/' ? 'index.html' : p);
   if (!f.startsWith(ROOT + path.sep) || !TYPES[path.extname(f)]) { r.writeHead(404).end('Nicht gefunden'); return; }
@@ -30,7 +30,7 @@ const rooms = new Map(); // Code -> { w, c: Map(ws -> Spieler), v }
 const file = id => path.join(DATA, id + '.json');
 function store(id, r) { const f = file(id); fs.writeFileSync(f + '.tmp', JSON.stringify(r.w.save())); fs.renameSync(f + '.tmp', f); }
 // Spielstand lesen. Stände der alten, kleineren Kugel passen nicht mehr und werden zur Seite gelegt
-function load(id) { if (!fs.existsSync(file(id))) return null; const s = JSON.parse(fs.readFileSync(file(id), 'utf8')); if (s.v === 3 || s.v === 4) return s; fs.renameSync(file(id), path.join(DATA, id + '.alt')); return null; }
+function load(id) { if (!fs.existsSync(file(id))) return null; const s = JSON.parse(fs.readFileSync(file(id), 'utf8')); if ([3, 4, 5].includes(s.v)) return s; fs.renameSync(file(id), path.join(DATA, id + '.alt')); return null; }
 function open(id, crew) {
   let r = rooms.get(id); if (r) return r;
   const old = load(id);
