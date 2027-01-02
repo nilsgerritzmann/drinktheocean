@@ -9,6 +9,7 @@ export function label(text, bg, fg, w = 512, h = 128, px = 84) { return canvas(w
   g.fillStyle = fg; g.font = `${px}px "Lilita One",sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; if (!bg) { g.lineWidth = 14; g.strokeStyle = '#0b3a46'; g.lineJoin = 'round'; g.strokeText(text, w / 2, h / 2, w - 20); } g.fillText(text, w / 2, h / 2 + 4, w - 30);
   if (bg) { g.globalCompositeOperation = 'destination-over'; } }); }
 const signs = {}, signM = t => signs[t] ||= new T.MeshLambertMaterial({ map: label(t, '#f3e2bb', '#8a3f22') });
+export const plateM = signM;
 export const freshSigns = () => { for (const t in signs) { signs[t].map.dispose(); signs[t].map = label(t, '#f3e2bb', '#8a3f22'); } }; // wenn die Schrift geladen ist
 export const sign = (t, w, h) => { const p = mesh(new T.PlaneGeometry(w, h), signM(t), 0, 0, .07); p.castShadow = false; return group(box(w + .22, h + .18, .09, wood(3)), p, nail(-w / 2 - .05, 0, .05), nail(w / 2 + .05, 0, .05)); };
 export const arrow = (m, y = .1) => at(size(cone(.32, .7, m, 0, 0, 0, 0, 0, 0, 7), 1, 1, .3), 0, y, 0, -PI / 2);
