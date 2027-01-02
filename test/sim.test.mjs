@@ -82,3 +82,9 @@ test('Ziele zahlen einmal aus, alte Welten überspringen Erreichtes, falsch ange
   const s = w.save(0); delete s.goal; s.earned = 500; const v = new World(s, 0); assert.equal(v.goal, 2); assert.equal(v.money, 10);
   const o = rich(); for (const [x, y] of [[-1, 0], [-1, -1], [-1, -2], [0, -2], [0, 0]]) put(o, 'pipe', c(U + x, V + y)); put(o, 'filter', c(U, V - 1), 2); put(o, 'pump', c(U, V - 3)); o.solve(); assert.equal(o.b.get(c(U, V - 1)).e.s, 'loop');
 });
+test('Stehendes Wasser: Rohr und Pumpe nennen den Grund, tote Stromnetze zählen als Bedarf', () => {
+  const g = globe(2, 1), M = g.M, at = (u, v) => g.at(2, M / 2 + u, M / 2 + v), dir = (a, b) => [0, 1, 2, 3].find(s => g.NB[a * 4 + s] === b);
+  const bau = (wind, out) => { const b = []; for (let k = 0; k < 4; k++) { b.push([at(k, 10), 'pipe', 0], [at(k, 9), 'pump', dir(at(k, 9), at(k, 10))], [at(k, 11), 'filter', dir(at(k, 11), at(k, 12))]); if (out) b.push([at(k, 12), 'pipe', 0]); } b.push([at(4, 12), 'station', 0], [at(1, 8), 'pole', 0], [at(1, 13), 'pole', 0]); for (let k = 0; k < wind; k++) b.push([at(k, 14), 'wind', 0]);
+    const w = new World({ ...new World(null, Date.now(), 2).save(), size: 1, b }); w.nextWet = () => 5; w.solve(); return { w, s: t => w.layout().find(x => x[1] === t)[5] }; };
+  const gut = bau(4, true); assert.ok(gut.w.flow.cash > 1); assert.equal(gut.s('pipe'), 'ok'); const zu = bau(4, false); assert.equal(zu.s('pump'), 'nextout'); assert.equal(zu.s('pipe'), 'nextout'); const aus = bau(0, true); assert.equal(aus.s('pipe'), 'srcoff'); assert.ok(aus.w.state().need > 5);
+});

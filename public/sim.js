@@ -172,7 +172,7 @@ export class World {
     // Erst mit vollem Strom rechnen. Reicht er in einem Netz nicht, laufen dort alle im gleichen Maß langsamer
     for (let k = 0; k < 4; k++) {
       this.water(); let ok = true;
-      for (const n of this.grids) { n.draw = n.use.reduce((a, b) => a + BUILD[b.t].kw * eff * b.e.q / b.e.full, 0); n.need ??= 0; if (!k) n.need = n.draw; if (n.draw > n.have * 1.002) { n.f *= n.have / n.draw; ok = false; } }
+      for (const n of this.grids) { n.draw = n.use.reduce((a, b) => a + BUILD[b.t].kw * eff * b.e.q / b.e.full, 0); n.need ??= 0; if (!k) n.need = n.have > 0 ? n.draw : n.use.reduce((a, b) => a + BUILD[b.t].kw * eff, 0); if (n.draw > n.have * 1.002) { n.f *= n.have / n.draw; ok = false; } }
       if (ok) break;
     }
     let until = weather ? this.step : Infinity, gen = 0, draw = 0, need = 0, h2 = 0;
@@ -247,6 +247,11 @@ export class World {
       else if (q < e.cap * .01) e.s = lim(e) < .01 ? 'blocked' : 'noinput';
       else e.s = B.from && e.outs.some(o => o.n === e.inNet) ? 'loop' : B.from && e.v < B.from * .97 ? 'dirty' : weak ? 'weak' : q > e.cap * .97 ? 'full' : 'ok';
     }
+    for (const n of nets.values()) if (n.f < .005) { // Warum steht das Wasser? Damit man die Stelle findet, an der es hakt
+      const live = n.src.some(s => s.e.src ? s.e.cap > 0 : give(s.e) > .005), S = n.sink.map(e => e.s);
+      n.s = !n.src.length ? 'nosrc' : !live && !n.src.some(s => s.e.s === 'blocked') ? 'srcoff' : !n.sink.length && !n.office ? 'open' : S.includes('nopower') ? 'nextpower' : S.includes('nobelt') ? 'nextbelt' : 'nextout';
+    }
+    for (const e of mach) if (e.src && e.s === 'blocked') e.s = e.outs[0].n.s || 'blocked';
     this.flow = { litres, cash: cash + salt, salt };
   }
   outValue(e) { // Wert pro Liter hinter einer Maschine. Ohne die nötige Vorstufe ändert sie nichts
@@ -365,7 +370,7 @@ export class World {
   }
   layout() { // alles, was der Client zum Zeichnen der Anlage braucht: Feld, Sorte, Richtung, Menge, Wert, Zustand, Höchstmenge, Schlauchziel, Füllstand
     const r = v => Math.round(v * 100) / 100;
-    return [...this.b].map(([i, b]) => b.t === 'station' || b.t === 'pole' ? [i, b.t, b.d, 0, 0, 'ok', 0] : b.t === 'pipe' ? [i, b.t, b.d, r(b.net.f), r(b.net.v), b.net.over ? 'pipecap' : 'ok', r(PIPE_CAP * this.mult('pipe'))]
+    return [...this.b].map(([i, b]) => b.t === 'station' || b.t === 'pole' ? [i, b.t, b.d, 0, 0, 'ok', 0] : b.t === 'pipe' ? [i, b.t, b.d, r(b.net.f), r(b.net.v), b.net.over ? 'pipecap' : b.net.s || 'ok', r(PIPE_CAP * this.mult('pipe'))]
       : b.t === 'belt' ? [i, b.t, b.d, r(b.load), r(b.v), this.beltNext(i) == null ? 'end' : 'ok', r(BELT_CAP * this.mult('mach'))]
       : SOURCE(b.t) ? [i, b.t, b.d, r(BUILD[b.t].gen ? b.now : b.p), 0, b.s, r(BUILD[b.t].gen ? BUILD[b.t].gen * this.mult('power') : BUILD[b.t].power), -1, BUILD[b.t].store ? r(b.w / BUILD[b.t].store) : 0]
       : [i, b.t, b.d, r(b.e.q), r(this.outValue(b.e)), b.e.s, r(b.e.full), b.to ?? -1, b.t === 'tower' ? r(b.w / BUILD.tower.hold) : b.t === 'valve' ? b.m | 0 : b.free ? -1 : r(b.pf ?? 1)]);
