@@ -39,6 +39,7 @@ const P = { n: up(START), alt: LAND, vy: 0, f: V(0, 0, -1), s: V(1, 0, 0), pitch
 // ---------- Szene. Oberflächen und Teile: stil.js, Modelle: modelle.js, Sand, Meer und Himmel: natur.js
 import { LOW, detail, mat, M, PAINT, GLOW, LEAFY, box, cyl, group, bake, geoOf, planks, barrel } from './stil.js';
 import * as Mo from './modelle.js';
+import * as Au from './ausbau.js';
 import { U, landM, seaM, dome, HORIZON, skyLight, cloudM, daytime, murkColor } from './natur.js';
 import { paint, free, cut } from './bild.js';
 import * as Sim from './sim.js';
@@ -129,7 +130,7 @@ function buildPlanet(crew) {
 }
 
 // ---------- Gebäude
-const waterColor = v => v <= 0 ? '#e8eef0' : v < 1.1 ? '#5f9a72' : v < 1.35 ? '#2fa8ea' : v < 1.65 ? '#9fe6ff' : v < 2 ? '#d8f6ff' : v < 2.6 ? '#ff9a3c' : '#ffd84d'; // trüb, gefiltert, entsalzt, Sprudel, Limo, Flasche
+const waterColor = v => v <= 0 ? '#e8eef0' : v < 1.1 ? '#1d5c94' : v < 1.35 ? '#2fa8ea' : v < 1.65 ? '#9fe6ff' : v < 2 ? '#d8f6ff' : v < 2.6 ? '#ff9a3c' : '#ffd84d'; // trüb, gefiltert, entsalzt, Sprudel, Limo, Flasche
 const { MAKE, MOVE, arrow, strawModel, pailModel } = Mo;
 
 // Bildchen fürs Inventar: die echten Modelle, einmal fotografiert
@@ -142,12 +143,15 @@ function icons() { try {
 
 const inst = (g, m, n) => { const o = new T.InstancedMesh(g, m, n); o.count = 0; o.castShadow = o.receiveShadow = true; o.frustumCulled = false; o.setColorAt(0, new T.Color()); scene.add(o); return o; };
 const MAXI = 6000, white = mat('#ffffff'), part = (f, n = MAXI) => { detail.hi = !LOW; const m = inst(geoOf(f()), PAINT, n); detail.hi = true; return m; };
-const hubs = part(Mo.hubPart), arms = part(Mo.armPart, MAXI * 3), belts = part(Mo.beltPart), chev = part(() => group(arrow(white, 0))), crates = part(Mo.crate), posts = part(Mo.postPart, 300), hoses = inst(new T.CylinderGeometry(.09, .09, 1, 6), mat('#3f7f74'), 2400);
+const PIPES = { hubs: part(() => Au.hubPart(0)), feet: part(() => Au.footPart(0)), arms: part(() => Au.armPart(0), MAXI * 3), glass: part(() => group(Au.glassPart(0)), MAXI * 3), belts: part(() => Au.beltLv(0)) }, { hubs, feet, arms, glass, belts } = PIPES, chev = part(() => group(arrow(white, 0))), crates = part(Mo.crate), posts = part(Mo.postPart, 300), hoses = inst(new T.CylinderGeometry(.09, .09, 1, 6), mat('#ffffff'), 2400);
+// Rohre und Bänder bekommen mit jeder Stufe eine neue Form, die Stücke selbst bleiben liegen
+let pipeLv = 0, beltLv = 0; const reshape = (m, f) => { detail.hi = !LOW; m.geometry.dispose(); m.geometry = geoOf(group(f())); detail.hi = true; };
+function dress() { const p = Au.step(S.up, 'pipe'), b = Au.step(S.up, 'mach'); if (p !== pipeLv) { pipeLv = p; reshape(hubs, () => Au.hubPart(p)); reshape(feet, () => Au.footPart(p)); reshape(arms, () => Au.armPart(p)); reshape(glass, () => Au.glassPart(p)); } if (b !== beltLv) { beltLv = b; reshape(belts, () => Au.beltLv(b)); } }
 // Maschinen: je Sorte ein Satz Netze für nah und fern, alle Stücke auf einmal gezeichnet. Nur nahe Maschinen bewegen sich und werfen Schatten
 const FLEET = {}, grow = (m, n) => { if (n <= m.instanceMatrix.count) return m; const o = inst(m.geometry, m.material, n * 2); o.castShadow = m.castShadow; scene.remove(m); m.dispose(); return o; };
 function fleet(t) {
-  if (FLEET[t]) return FLEET[t]; const sets = [true, false].map(hi => { detail.hi = hi; const g = bake(MAKE[t]()), mv = g.userData, l = [], add = (o, k, far) => { const m = inst(o.geometry, o.material, 16); m.castShadow = far; l.push({ m, k, o: k ? mv[k] : o }); }; for (const o of g.children) if (!Object.values(mv).includes(o)) o.traverse(c => { if (c.isMesh) { c.updateWorldMatrix(true, false); c.matrix.copy(c.matrixWorld); add(c, '', hi); } }); for (const k in mv) { bake(mv[k]); add(mv[k].children.at(-1), k, hi); } return l; }); detail.hi = true;
-  return FLEET[t] = sets;
+  if (FLEET[t]) return FLEET[t]; const lv = Au.levelOf(t, S?.up), sets = [true, false].map(hi => { detail.hi = hi; const g = bake(MAKE[t](lv)), mv = g.userData, l = [], add = (o, k, far) => { const m = inst(o.geometry, o.material, 16); m.castShadow = far; l.push({ m, k, o: k ? mv[k] : o }); }; for (const o of g.children) if (!Object.values(mv).includes(o)) o.traverse(c => { if (c.isMesh) { c.updateWorldMatrix(true, false); c.matrix.copy(c.matrixWorld); add(c, '', hi); } }); for (const k in mv) { bake(mv[k]); add(mv[k].children.at(-1), k, hi); } return l; }); detail.hi = true;
+  sets.lv = lv; return FLEET[t] = sets;
 }
 // Kommt das Gerät nicht hinterher, wird etwas gröber gezeichnet, nie unter einem Bildpunkt je CSS-Pixel
 let slow = 0; function pace(dt) { slow = Math.max(0, slow + (dt > .024 ? dt : -dt)); if (slow < 2) return; slow = 0; if (LOOK.lock) return; const r = R.getPixelRatio(); if (LOOK.rich && LOOK.step === 2) LOOK.step = 1; else if (r > 1) R.setPixelRatio(Math.max(1, r - .25)); else if (LOOK.rich && LOOK.step) { LOOK.step = 0; free(); } }
@@ -170,6 +174,7 @@ function liven(dt) { // wie schnell und wohin sich der Kopf gerade bewegt
 }
 const NEAR = LOW ? 9 : 22;
 function drawMachines() {
+  for (const t in FLEET) if (FLEET[t].lv !== Au.levelOf(t, S?.up)) { for (const l of FLEET[t]) for (const e of l) { scene.remove(e.m); e.m.geometry.dispose(); e.m.dispose(); } delete FLEET[t]; } // neue Stufe, neues Aussehen
   for (const t in FLEET) for (const l of FLEET[t]) for (const e of l) e.m.count = 0; const far = !playing || globe, c = Math.cos(Math.min(1.5, 85 / RAD));
   for (const m of machines.values()) { if (m.t === 'camel') walkCamel(m, camelT, up, dist, ground, RAD, LEVEL, S.up); const d = m.up.dot(P.n); if (!far && d < c) { m.warn.visible = false; continue; } const near = !far && Math.acos(Math.min(1, d)) * RAD < NEAR, s = m.s * SIZE[m.i]; D.matrix.copy(m.m); D.matrix.scale(bx.set(s, s, s)); m.warn.visible = m.bad;
     for (const e of fleet(m.t)[near ? 0 : 1]) { e.m = grow(e.m, e.m.count + 1); if (e.k) { MOVE[m.t][e.k](e.o, near || m.t === 'camel' ? m.run : 0, m.b); e.o.updateMatrix(); } e.m.setMatrixAt(e.m.count, X4.multiplyMatrices(D.matrix, e.o.matrix)); e.m.setColorAt(e.m.count++, K.set('#ffffff')); } }
@@ -185,14 +190,14 @@ const spot = (i, h) => up(i).multiplyScalar(RAD + h);
 let beltRun = [], camelT = 0; const wires = makeWires(inst, tube), CALM = ['ok', 'full', 'slow', 'weak', 'fill', 'flow', 'load', 'give', 'night', 'alone'];
 function drawLayout(l) {
   layout = new Map(l.map(([i, t, d, q, v, s, cap, to = -1, f = 1]) => [i, { i, t, d, q, v, s, cap, to, f, pow: powered({ t }, BUILD[t]) }]));
-  const all = [hubs, arms, belts, chev, posts]; for (const m of all) m.count = 0; beltRun = [];
+  dress(); const all = [hubs, feet, arms, glass, belts, chev, posts]; for (const m of all) m.count = 0; beltRun = [];
   for (const [i, e] of deco) { const gone = layout.has(i); if (gone !== e.gone) { e.gone = gone; decoAt = ''; } }
   for (const [i, m] of machines) { const b = layout.get(i); if (!b || b.t !== m.t) { scene.remove(m.warn); m.warn.material.dispose(); machines.delete(i); } }
   for (const b of layout.values()) {
     const i = b.i, z = SIZE[i];
     if (b.t === 'pipe') {
-      const c = waterColor(b.q > .001 ? b.v : 0), m = basis(i, 0); setM(hubs, m, 0, .45, 0, 0, 1, 1, 1, c);
-      for (let s = 0; s < 4; s++) if (joins(i, s)) { const j = NB[i * 4 + s], h = HG[j], mid = up(i).add(up(j)).normalize(); tube(arms, spot(i, HG[i] + .45), mid.clone().multiplyScalar(RAD + HG[i] + .45), c); if (h < HG[i] - .1) tube(arms, mid.clone().multiplyScalar(RAD + HG[i] + .6), mid.multiplyScalar(RAD + h + .3), c, 1.15); }
+      const c = waterColor(b.q > .001 ? b.v : 0), m = basis(i, 0), on = [0, 1, 2, 3].filter(s => joins(i, s)), k = on.length === 2 && on[1] - on[0] === 2 ? .74 : 1; setM(hubs, m, 0, .45, 0, 0, k, k, k, '#ffffff'); setM(feet, basis(i, on.length && !(on[0] % 2) ? 0 : 1), 0, 0, 0, 0, 1, 1, 1, '#ffffff');
+      for (const s of on) { const j = NB[i * 4 + s], h = HG[j], mid = up(i).add(up(j)).normalize(), a = spot(i, HG[i] + .45), e = mid.multiplyScalar(RAD + .45 + (isOffice(j) ? HG[i] : layout.get(j)?.t === 'pipe' ? (HG[i] + h) / 2 : h)); tube(arms, a, e, '#ffffff'); tube(glass, a, e, c); }
     } else if (b.t === 'belt') {
       const m = basis(i, b.d); setM(belts, m, 0, 0, 0, 0, z, 1, z, b.s === 'end' ? '#e08a80' : '#ffffff'); setM(chev, m, 0, .61, 0, 0, 1, 1, 1, '#ffc933');
       if (b.q > .001) { const j = NB[i * 4 + b.d]; beltRun.push({ a: spot(i, HG[i] + .6), b: spot(j, (isOffice(j) ? HG[i] : HG[j]) + .6), m, c: waterColor(b.v) }); }
@@ -207,8 +212,8 @@ function drawLayout(l) {
 // Saugschläuche: von jeder Pumpe zu dem nassen Feld, aus dem sie gerade saugt
 let hoseAt = 0;
 function drawHoses(now) {
-  if (now - hoseAt < 400) return; hoseAt = now; hoses.count = 0;
-  for (const m of machines.values()) if ((m.t === 'pump' || m.t === 'dive') && m.b.to >= 0 && m.b.s !== 'dry') { const a = up(m.i), b = up(m.b.to), n = 12; let p = spot(m.i, HG[m.i] + .5); for (let k = 1; k <= n; k++) { const v = a.clone().lerp(b, k / n).normalize(), q = v.multiplyScalar(RAD + (k === n ? LEVEL - .2 : Math.max(ground(v.x, v.y, v.z), LEVEL) + .12)); tube(hoses, p, q, '#ffffff'); p = q; } }
+  if (now - hoseAt < 400) return; hoseAt = now; hoses.count = 0; const hl = Au.step(S?.up, 'hose');
+  for (const m of machines.values()) if ((m.t === 'pump' || m.t === 'dive' || m.t === 'big') && m.b.to >= 0 && m.b.s !== 'dry') { const a = up(m.i), b = up(m.b.to), n = 12; let p = spot(m.i, HG[m.i] + .5); for (let k = 1; k <= n; k++) { const v = a.clone().lerp(b, k / n).normalize(), q = v.multiplyScalar(RAD + (k === n ? LEVEL - .2 : Math.max(ground(v.x, v.y, v.z), LEVEL) + .12)); tube(hoses, p, q, Au.hoseC(hl, k), Au.hoseR(hl) * (m.t === 'big' ? 2 : 1)); p = q; } }
   flushI(hoses);
 }
 const STATE = { ok: 'Läuft', full: 'Voll ausgelastet', slow: 'Läuft gebremst, dahinter ist zu wenig Platz', dry: 'Trocken. Setz sie näher ans Wasser oder kauf längere Schläuche', nopipe: 'Kein Abfluss. Leg ein Rohr zur Ausleerstation', blocked: 'Staut sich. Das Wasser kommt nirgends an', pipecap: 'Rohrnetz ist voll. Bau ein zweites Netz oder dickere Rohre', nobelt: 'Kein Band bis zur Ausleerstation', noinput: 'Es kommt kein Wasser an', dirty: 'Hier fehlt die Stufe davor', nopower: 'Kein Strom. Stell einen Strommast in die Nähe und verbinde ihn mit einer Stromquelle', weak: 'Zu wenig Strom, läuft langsamer', nostation: 'Keine Ausleerstation in der Nähe', fill: 'Füllt sich', flow: 'Läuft leer', load: 'Lädt', give: 'Gibt Strom ab', night: 'Hier ist gerade Nacht', alone: 'Noch nichts angeschlossen', end: 'Endet im Nichts. Muss bis zur Ausleerstation führen' };
