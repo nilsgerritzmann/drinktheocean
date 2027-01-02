@@ -1,7 +1,7 @@
 // Strom und Kamele: hängt Kabel zwischen die Masten und lässt die Kamele laufen. Gerechnet wird in sim.js, hier wird nur gezeigt
 import * as T from 'three';
 import { wiring, CAMEL, UP, SOURCE } from './sim.js';
-const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), TOP = { pole: 3.28, wind: 1, solar: .75, battery: 1.15, electro: 1.05 };
+const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), TOP = { pole: 3.28, wind: 1, storm: 1.6, solar: .75, battery: 1.15, electro: 1.05 };
 // Nur die nötigen Kabel: Masten untereinander ohne Umwege, alles andere zum nächsten Masten oder zur nächsten Quelle
 function tidy(g, map) {
   const all = wiring(g, map), pole = i => map.get(i).t === 'pole', out = [], best = new Map(), near = new Map(), poles = all.filter(([a, b]) => pole(a) && pole(b));

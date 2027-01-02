@@ -10,7 +10,7 @@ export function play(crew, log, all = total(crew)) {
   const hand = x => { const m = holds(x), p = PAILS[x.pail].v; return (m + p) / (m / (STRAWS[x.straw].v * skill(x, 'suck')) + (p ? SCOOP : 0) + 20 / (7.5 * skill(x, 'speed')) * (p ? 1 + .25 * skill(x, 'carry') : 1) + DUMP + 2); };
   const plant = () => {
     const camels = n.camel * CAMEL.load * mult('hump') / (2 * WAY / (CAMEL.speed * mult('camel')) + CAMEL.stop), L = (n.pump * BUILD.pump.rate + n.dive * BUILD.dive.rate + n.big * BUILD.big.rate) * mult('pump'); let q = L, v = 1, cash = camels, kw = n.pump * BUILD.pump.kw + n.dive * BUILD.dive.kw + n.big * BUILD.big.kw;
-    for (const k of CHAIN) { const cap = n[k] * BUILD[k].rate * mult('mach'), o = Math.min(q, cap); cash += (q - o) * v + o * (BUILD[k].salt || 0); kw += cap ? n[k] * BUILD[k].kw * o / cap : 0; q = o; v = k === 'bottle' ? 3 : BUILD[k].value; } return { L: L + camels, cash: cash + q * v, kw };
+    for (const k of CHAIN) { const cap = n[k] * BUILD[k].rate * mult('mach'), o = Math.min(q, cap); cash += (q - o) * v + o * (BUILD[k].salt || 0); kw += cap ? n[k] * BUILD[k].kw * o / cap : 0; q = o; v = k === 'bottle' ? 6 : BUILD[k].value; } return { L: L + camels, cash: cash + q * v, kw };
   };
   const have = () => (n.wind * BUILD.wind.gen * AVG.wind + n.solar * BUILD.solar.gen * AVG.solar) * mult('power');
   let t = 0, busy = 0, drained = 0, money = 0, last = 0, gap = 0, buys = 0, at = 0, next = 0, share = 0; const news = [...Object.values(BUILD), ...Object.values(UP)].filter(b => b.at > 0).sort((a, b) => a.at - b.at), when = [], first = {}; const marks = [], marked = [5, 10, 25, 50, 75, 90], dt = 2;

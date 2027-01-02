@@ -2,11 +2,13 @@
 // Ungerade Stufen bringen besseres Material, gerade Stufen ein neues Bauteil. Neue Maschine: unten in BY und ADD eintragen.
 import { V, detail, group, at, size, box, cyl, ball, cone, ring, rope, rod, turned, shade, planks, mat, M, WOODS, ROPE, wood } from './stil.js';
 import { MAKE, MOVE, crate, beltPart } from './modelle.js';
+// Große Ausgaben vorhandener Maschinen: dasselbe Modell, hochskaliert
+const grow = (f, k) => (...a) => { const g = f(...a); for (const o of g.children) { o.scale.multiplyScalar(k); o.position.multiplyScalar(k); } return g; };
 const PI = Math.PI, { sin, cos } = Math;
 const brass = mat('#e0aa3e'), gold = mat('#efb42e'), chrome = mat('#b7c7cd'), navy = mat('#34566b'), navyL = mat('#4b7288'), rubber = mat('#35434d'), glow = mat('#9ff4ff');
 
 // Welche Verbesserung gehört zu welcher Maschine
-const BY = { pump: 'pump', dive: 'pump', big: 'pump', wind: 'power', solar: 'power', battery: 'power', electro: 'power', filter: 'mach', desal: 'mach', fizz: 'mach', lemo: 'mach', bottle: 'mach', belt: 'mach', station: 'price', camel: 'camel' };
+const BY = { pump: 'pump', dive: 'pump', big: 'pump', storm: 'power', fine: 'mach', wind: 'power', solar: 'power', battery: 'power', electro: 'power', filter: 'mach', desal: 'mach', fizz: 'mach', lemo: 'mach', bottle: 'mach', belt: 'mach', station: 'price', camel: 'camel' };
 export const step = (up, k) => Math.max(0, Math.min(10, up?.[k] | 0));
 export const levelOf = (t, up) => t === 'camel' ? step(up, 'camel') + step(up, 'hump') * 11 : BY[t] ? step(up, BY[t]) : 0;
 
@@ -45,7 +47,8 @@ function panel(x, y, z, w, d, rx, rz = 0) { const g = group(box(w, .06, d, chrom
 // Größere Fässer am Kamel, je Stufe der Höcker
 function load(g, n) { const r = .24 + n * .014, h = .74 + n * .02, m = n > 9 ? gold : n > 6 ? brass : n > 3 ? M.copper : M.blue, drum = (k, z) => at(group(cyl(r, r, h, m, 0, h / 2, 0, 14), ...[.08, .5, .92].map(y => cyl(r + .015, r + .015, .04, n > 4 ? chrome : M.iron, 0, h * y, 0, 14))), k * (.44 + r), 1.33, z, PI / 2); for (const k of [-1, 1]) { g.add(drum(k, -.36)); if (n >= 5) g.add(at(size(drum(0, 0), .7), k * (.44 + r), 1.33 + r * 1.72, -.25, PI / 2)); } if (n >= 8) g.add(at(size(drum(0, 0), .7), 0, 2.2, -.24, PI / 2)); }
 
-for (const t in BY) { const f = t === 'big' ? big : MAKE[t]; MAKE[t] = (lv = 0) => {
+const MAKE0 = { ...MAKE }; MOVE.storm = MOVE.wind; if (MOVE.filter) MOVE.fine = MOVE.filter;
+for (const t in BY) { const f = t === 'big' ? big : t === 'storm' ? grow(MAKE0.wind, 1.7) : t === 'fine' ? grow(MAKE0.filter, 1.35) : MAKE[t]; MAKE[t] = (lv = 0) => {
   const g = f(), c = t === 'camel', n = c ? lv % 11 : lv, hump = c ? lv / 11 | 0 : 0, u = g.userData || {}; if (!lv) return g;
   refine(g, c ? hump : n); (ADD[t] || []).forEach((add, i) => { if (n >= i * 2 + 2) add(g, u); }); if (hump) load(g, hump); if (n >= 4) for (const o of g.children) if (o.name === 'pfeil') o.position.y += .7; return g; }; }
 
